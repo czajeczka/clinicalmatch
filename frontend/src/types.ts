@@ -97,6 +97,16 @@ export interface Reply {
   created_at: string // ISO
 }
 
+// A message in a group's community chat (flat + chronological, member-gated).
+export interface GroupMessage {
+  id: string
+  group_id: string
+  author_id: string
+  author_name: string
+  content: string
+  created_at: string // ISO
+}
+
 export type Role = 'user' | 'admin'
 
 export interface User {

@@ -9,6 +9,7 @@ import { CommunityCover } from '@/components/CommunityCover'
 import { SafetyNotice } from '@/components/SafetyNotice'
 import { ReportDialog } from '@/components/ReportDialog'
 import { ComposeSheet } from '@/components/ComposeSheet'
+import { GroupChat } from '@/components/GroupChat'
 import { Card } from '@/components/Card'
 import { Button } from '@/components/Button'
 import { Avatar } from '@/components/Avatar'
@@ -282,6 +283,8 @@ export function Board() {
 
             {/* Sidebar */}
             <aside className="space-y-5">
+              <GroupChat groupId={group.id} groupName={group.name} />
+
               {trending.length > 0 && (
                 <SidebarCard
                   icon={<TrendingIcon className="h-4 w-4" />}
