@@ -57,7 +57,47 @@ export interface SupportGroup {
   disease: Disease
   description: string
   color: string
+  // Community guidelines shown on the group's About tab (peer-support rules).
+  rules: string[]
   member_count: number
+}
+
+/** A member's standing within a group. `admin` is reserved for future use. */
+export type MembershipRole = 'member' | 'moderator' | 'admin'
+
+/** A row in a group's Members list (membership joined to the user profile). */
+export interface GroupMember {
+  user_id: string
+  display_name: string
+  role: MembershipRole
+  joined_at: string
+}
+
+/** A message in a group's community chat (flat + chronological). */
+export interface GroupMessage {
+  id: string
+  group_id: string
+  author_id: string
+  author_name: string
+  content: string
+  created_at: string
+}
+
+export type InvitationStatus = 'pending' | 'accepted' | 'declined'
+
+/** An invitation for a user to join a group. The enriched `group_*`/`inviter_*`
+ *  fields are populated only on the invitee-facing GET /invitations view. */
+export interface GroupInvitation {
+  id: string
+  group_id: string
+  inviter_id: string
+  invitee_id: string
+  status: InvitationStatus
+  created_at: string
+  responded_at?: string
+  group_name?: string
+  group_disease?: string
+  inviter_name?: string
 }
 
 export interface Discussion {
@@ -89,6 +129,9 @@ export interface User {
   display_name: string
   age?: number
   city?: string
+  // Home country — used by the recommendation workflow to match trials by
+  // recruiting country.
+  country?: string
   // Free-form disease-area interests (chosen from the dynamic disease list).
   interests: string[]
   created_at: string
@@ -101,6 +144,9 @@ export interface AppNotification {
   title: string
   body: string
   trial_id?: string
+  // NULL/absent = global announcement; set = a per-user recommendation record
+  // (the recommendation workflow writes one per emailed trial).
+  user_id?: string
   created_at: string
   read: boolean
 }

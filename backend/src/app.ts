@@ -14,6 +14,7 @@ import { membershipsRouter } from './routes/memberships.js'
 import { discussionsRouter } from './routes/discussions.js'
 import { repliesRouter } from './routes/replies.js'
 import { notificationsRouter } from './routes/notifications.js'
+import { invitationsRouter } from './routes/invitations.js'
 import { syncRouter } from './routes/sync.js'
 import { aiRouter } from './routes/ai.js'
 
@@ -53,6 +54,7 @@ export function createApp() {
   // Mounted at root: owns /discussions/:id/replies and /replies/:id.
   app.use(repliesRouter)
   app.use('/notifications', notificationsRouter)
+  app.use('/invitations', invitationsRouter)
   app.use('/admin/sync', syncRouter)
   // AI smart features (seminar 6) — go through the shared LLM abstraction layer.
   app.use('/ai', aiRouter)

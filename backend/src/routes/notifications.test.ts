@@ -62,6 +62,53 @@ describe('notifications endpoints', () => {
     expect(res.status).toBe(400)
   })
 
+  it('user-scoped notifications: recorded per user, kept out of the global feed, idempotent per trial', async () => {
+    // The recommendation workflow records "trial t-003 emailed to u-reco".
+    const first = await request(app)
+      .post('/notifications')
+      .set('x-user-id', ADMIN)
+      .send({
+        title: 'A trial matched for you',
+        body: 'Personalized recommendation',
+        trial_id: 't-003',
+        user_id: 'u-reco',
+      })
+    expect(first.status).toBe(201)
+    expect(first.body.user_id).toBe('u-reco')
+    expect(first.body.trial_id).toBe('t-003')
+
+    // Re-sending the same trial to the same user is idempotent (skip-already-sent
+    // safety net): returns 200 with the SAME record, never a duplicate.
+    const again = await request(app)
+      .post('/notifications')
+      .set('x-user-id', ADMIN)
+      .send({
+        title: 'A trial matched for you',
+        body: 'Personalized recommendation',
+        trial_id: 't-003',
+        user_id: 'u-reco',
+      })
+    expect(again.status).toBe(200)
+    expect(again.body.id).toBe(first.body.id)
+
+    // The workflow reads a user's history to skip already-sent trials.
+    const history = await request(app).get('/notifications?user_id=u-reco')
+    expect(history.status).toBe(200)
+    const historyIds = history.body.map((n: AppNotification) => n.id)
+    expect(historyIds).toEqual([first.body.id]) // exactly one, no duplicate
+    expect(history.body.map((n: AppNotification) => n.trial_id)).toContain(
+      't-003'
+    )
+
+    // Per-user records must NOT leak into the global announcement feed.
+    const global = await request(app).get('/notifications')
+    const globalIds = global.body.map((n: AppNotification) => n.id)
+    expect(globalIds).not.toContain(first.body.id)
+    expect(
+      global.body.every((n: AppNotification) => n.user_id === undefined)
+    ).toBe(true)
+  })
+
   it('PATCH /notifications/:id marks read; 404 for unknown', async () => {
     const patched = await request(app)
       .patch('/notifications/n-001')

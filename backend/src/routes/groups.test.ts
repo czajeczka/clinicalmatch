@@ -27,4 +27,30 @@ describe('groups endpoints', () => {
     expect(missing.status).toBe(404)
     expect(missing.body.error).toBe('Group not found')
   })
+
+  it('a group carries its community rules', async () => {
+    const res = await request(app).get('/groups/g-bc')
+    expect(Array.isArray(res.body.rules)).toBe(true)
+    expect(res.body.rules.length).toBeGreaterThan(0)
+  })
+
+  it('GET /groups/:groupId/members lists seeded members, moderator first', async () => {
+    const res = await request(app).get('/groups/g-t2d/members')
+    expect(res.status).toBe(200)
+    expect(res.body.length).toBeGreaterThanOrEqual(4)
+    const first = res.body[0] as {
+      user_id: string
+      display_name: string
+      role: string
+      joined_at: string
+    }
+    expect(first.role).toBe('moderator')
+    expect(first).toHaveProperty('user_id')
+    expect(first).toHaveProperty('display_name')
+    expect(first).toHaveProperty('joined_at')
+    const roles = res.body.map((m: { role: string }) => m.role)
+    expect(roles).toContain('member')
+
+    expect((await request(app).get('/groups/nope/members')).status).toBe(404)
+  })
 })

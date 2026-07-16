@@ -4,7 +4,10 @@ import { migrate } from './migrate.js'
 import {
   ADMIN_USER,
   SEED_DISCUSSIONS,
+  SEED_GROUP_MESSAGES,
   SEED_GROUPS,
+  SEED_MEMBER_USERS,
+  SEED_MEMBERSHIPS,
   SEED_NOTIFICATIONS,
   SEED_REPLIES,
   SEED_TRIALS,
@@ -39,8 +42,24 @@ export function seed(
       @contact_phone)
   `)
   const insertGroup = database.prepare(`
-    INSERT INTO support_groups (id, name, disease, description, color, member_count)
-    VALUES (@id, @name, @disease, @description, @color, @member_count)
+    INSERT INTO support_groups (id, name, disease, description, color, rules, member_count)
+    VALUES (@id, @name, @disease, @description, @color, @rules, @member_count)
+  `)
+  // Persona users, memberships, and starter chat (all `seed-` prefixed).
+  const upsertMember = database.prepare(`
+    INSERT INTO users (id, display_name, interests, role, created_at)
+    VALUES (@id, @display_name, @interests, 'user', @created_at)
+    ON CONFLICT(id) DO UPDATE SET
+      display_name = excluded.display_name,
+      interests = excluded.interests
+  `)
+  const insertMembership = database.prepare(`
+    INSERT INTO group_memberships (id, user_id, group_id, role, created_at)
+    VALUES (@id, @user_id, @group_id, @role, @created_at)
+  `)
+  const insertMessage = database.prepare(`
+    INSERT INTO group_messages (id, group_id, author_id, author_name, content, created_at)
+    VALUES (@id, @group_id, @author_id, @author_name, @content, @created_at)
   `)
   const insertDiscussion = database.prepare(`
     INSERT INTO discussions (id, group_id, author_id, author_name, title,
@@ -95,7 +114,7 @@ export function seed(
       }
     }
     for (const g of SEED_GROUPS) {
-      insertGroup.run(g)
+      insertGroup.run({ ...g, rules: JSON.stringify(g.rules ?? []) })
     }
     for (const d of SEED_DISCUSSIONS) {
       insertDiscussion.run({
@@ -115,6 +134,26 @@ export function seed(
         read: n.read ? 1 : 0,
       })
     }
+
+    // Community personas + memberships + starter chat. Persona users are
+    // UPSERTED (never wiped). Seed memberships/messages are re-created by their
+    // `seed-`/`msg-seed-` ids ONLY, so real device users' memberships and real
+    // chat history are preserved across a reseed.
+    for (const u of SEED_MEMBER_USERS) {
+      upsertMember.run({ ...u, interests: JSON.stringify(u.interests) })
+    }
+    database
+      .prepare("DELETE FROM group_memberships WHERE user_id LIKE 'seed-%'")
+      .run()
+    for (const m of SEED_MEMBERSHIPS) {
+      insertMembership.run(m)
+    }
+    database
+      .prepare("DELETE FROM group_messages WHERE id LIKE 'msg-seed-%'")
+      .run()
+    for (const msg of SEED_GROUP_MESSAGES) {
+      insertMessage.run(msg)
+    }
   })
 
   run()
@@ -129,6 +168,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       : `${SEED_TRIALS.length} trials`
   console.log(
     `Seeded ${trials}, ${SEED_GROUPS.length} groups, ` +
-      `${SEED_DISCUSSIONS.length} discussions, ${SEED_REPLIES.length} replies.`
+      `${SEED_DISCUSSIONS.length} discussions, ${SEED_REPLIES.length} replies, ` +
+      `${SEED_MEMBER_USERS.length} community members, ` +
+      `${SEED_MEMBERSHIPS.length} memberships, ${SEED_GROUP_MESSAGES.length} chat messages.`
   )
 }

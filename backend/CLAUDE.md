@@ -99,7 +99,7 @@ routes call the `llm` singleton (or a client from `createLlmClient`); they never
 touch the SDK. New modalities (e.g. embeddings for RAG) are added here.
 
 - **`completeJSON<T>({ system, user, schema, schemaName, temperature?,
-  maxTokens? })`** — Chat Completions with **Structured Outputs**
+maxTokens? })`** — Chat Completions with **Structured Outputs**
   (`response_format: json_schema`, strict). The Zod `schema` drives the request
   JSON schema **and** validates the response. Returns the typed, validated
   object.
@@ -136,19 +136,39 @@ Tables (JSON-in-TEXT fields marked `[]`):
 - `trials` (id, title, disease, phase, city, country, status,
   short_description, full_description, inclusion_criteria[], exclusion_criteria[],
   centers[], contact_name, contact_email, contact_phone)
-- `support_groups` (id, name, disease, description, color, member_count)
-- `users` (id, display_name, age?, city?, interests[], created_at, email?,
-  **role** `'user' | 'admin'` default `'user'`). Exactly one predefined admin
-  (`u-admin`, Oliwia Czajka) is upserted by the seed; role is **never** settable
-  through the user API. `email`/`role` are backfilled onto existing databases by
-  `applySchema` (idempotent `ALTER TABLE ... ADD COLUMN`).
+- `support_groups` (id, name, disease, description, color, **rules[]**,
+  member_count). `rules[]` is JSON-in-TEXT community guidelines; backfilled by
+  `applySchema`.
+- `users` (id, display_name, age?, city?, **country?**, interests[], created_at,
+  email?, **role** `'user' | 'admin'` default `'user'`). `country` is the user's
+  home country, used by the recommendation workflow to match trials by recruiting
+  country. Exactly one predefined admin (`u-admin`, Oliwia Czajka) is upserted by
+  the seed; role is **never** settable through the user API. `email`/`role`/
+  `country` are backfilled onto existing databases by `applySchema` (idempotent
+  `ALTER TABLE ... ADD COLUMN`).
 - `discussions` (id, group_id, author_id, author_name, title?, content, tags[],
   summary?, created_at) — **`reply_count` is derived** (COUNT of replies), not a
   column
 - `replies` (id, discussion_id, author_id, author_name, content, created_at)
 - `saved_trials` (id, user_id, trial_id, created_at) — UNIQUE(user_id, trial_id)
-- `group_memberships` (id, user_id, group_id, created_at) — UNIQUE(user_id, group_id)
-- `notifications` (id, title, body, trial_id?, created_at, read 0|1)
+- `group_memberships` (id, user_id, group_id, **role** `'member' | 'moderator' |
+'admin'` default `'member'`, created_at) — UNIQUE(user_id, group_id).
+  `created_at` doubles as the joined date; `role` is backfilled by `applySchema`.
+- `group_messages` (id, group_id, author_id, author_name, content, created_at) —
+  the **community chat**: flat, chronological, group-scoped, distinct from the
+  thread-based `discussions` forum. Member-gated at the API. Indexed on
+  (group_id, created_at). Extension points reserved for later (parent_id for
+  replies, reactions, attachments).
+- `group_invitations` (id, group_id, inviter_id, invitee_id, status
+  `'pending' | 'accepted' | 'declined'` default `'pending'`, created_at,
+  responded_at?) — a partial `UNIQUE(group_id, invitee_id) WHERE status='pending'`
+  index prevents duplicate pending invites. Indexed on (invitee_id, status).
+- `notifications` (id, title, body, trial_id?, **user_id?**, created_at, read 0|1).
+  `user_id` NULL = a global announcement (the frontend feed); set = a per-user
+  recommendation/delivery record written by the recommendation workflow. A
+  partial `UNIQUE(user_id, trial_id)` index (WHERE both NOT NULL) makes per-user
+  recommendations idempotent (one trial recorded once per user). `user_id` +
+  the two indexes are backfilled by `applySchema`.
 
 Seeded IDs match the frontend (`t-001…`, `g-bc…`, `d-001…`, `r-001…`) so the
 frontend connects seamlessly. `npm run seed` is idempotent (clears + reinserts
@@ -329,14 +349,15 @@ container) rather than in the API process.
 - `GET /health` — liveness. _(chunk 1)_
 - **Users** _(chunk 4)_ — device identity; `x-user-id` is read globally by the
   `identity` middleware onto `req.userId`; `requireUser` guards owned resources.
-  - `POST /users` — `{ id?, display_name, age?, city?, interests: Disease[] }`.
-    Creates (201) or upserts a client-provided id (200; `created_at` preserved).
-    `interests` must be a subset of the five diseases (else 400).
+  - `POST /users` — `{ id?, display_name, age?, city?, country?,
+interests: string[] }`. Creates (201) or upserts a client-provided id (200;
+    `created_at` preserved). `interests` are free-form disease-area labels.
   - `GET /users/:id` — the user, or 404.
-  - `PATCH /users/:id` — partial update of display_name/age/city/interests; 404
-    if unknown.
+  - `PATCH /users/:id` — partial update of
+    display_name/age/city/country/interests; 404 if unknown.
   - `GET /users?interest=<Disease>` — users following a disease (no `interest`
-    → all users; unknown disease → 400). Backs a future n8n step.
+    → all users). Backs the recommendation workflow's "download all users" step
+    (each user carries interests/age/country for matching).
 - **Trials** _(chunk 5)_ — public (no identity).
   - `GET /trials?query=&disease=` — `Trial[]`. `query` matches (case-insensitive,
     trimmed) title/short_description/city/disease; `disease` filters to one of
@@ -353,21 +374,43 @@ container) rather than in the API process.
     idempotent (unique on user_id+trial_id): 201 on first save, 200 with the
     existing record otherwise.
   - `DELETE /saved-trials/:trialId` — un-save; always 204 (idempotent).
-- **Groups** _(chunk 7)_ — public.
-  - `GET /groups` — `SupportGroup[]` (5 seeded).
-  - `GET /groups/:id` — one group, or 404 `{ error: 'Group not found' }`.
+- **Groups** _(chunk 7; community expansion M1)_ — reads public.
+  - `GET /groups` — `SupportGroup[]` (5 seeded), each with `rules[]`.
+  - `GET /groups/:id` — one group (incl. `rules[]`), or 404 `{ error: 'Group not found' }`.
   - `member_count` is **live**: the seeded base column (a realistic starting
     number, never mutated) **plus** `COUNT(group_memberships)` for that group.
     Joining raises it, leaving lowers it.
-  - `POST /groups` — **admin**; `{ name, disease, description, color }`; 201.
-  - `PATCH /groups/:id` — **admin**; partial update; 200/404.
+  - `POST /groups` — **admin**; `{ name, disease, description, color, rules? }`; 201.
+  - `PATCH /groups/:id` — **admin**; partial update (incl. `rules`); 200/404.
   - `DELETE /groups/:id` — **admin**; cascades memberships + discussions +
-    replies; 204/404.
+    replies + **chat messages + invitations**; 204/404.
+  - `GET /groups/:groupId/members` — **public**; the group's `GroupMember[]`
+    `{ user_id, display_name, role, joined_at }`, moderators/admins first then by
+    join order; 404 if the group is unknown.
+  - `GET /groups/:groupId/messages` — **members only** (`requireUser` + must be a
+    member, else **403**); the community chat oldest-first (`?limit`, default 100
+    / max 200); 401 without identity, 404 if the group is unknown.
+  - `POST /groups/:groupId/messages` — **members only**; `{ content }` (non-empty,
+    else 400); 403 for non-members; stores `author_id`/`author_name` snapshot; 201.
+  - `POST /groups/:groupId/invitations` — **members only**; `{ invitee_id }`.
+    400 self-invite, 403 non-member inviter, 404 unknown group/user; **200
+    `{ status: 'already_member' }`** if the invitee already belongs; **200** with
+    the existing invite if one is already pending (idempotent); else **201** with
+    the new `pending` invitation.
 - **Memberships** _(chunk 7)_ — all require `x-user-id` (`requireUser`).
   - `GET /memberships` — the user's joined groups as full `SupportGroup[]`.
   - `POST /memberships` — `{ group_id }`. 404 if unknown; idempotent (unique
-    user_id+group_id): 201 first join, 200 if already joined.
+    user_id+group_id): 201 first join, 200 if already joined. New memberships
+    default to `role: 'member'`.
   - `DELETE /memberships/:groupId` — leave; always 204 (idempotent).
+- **Invitations** _(community expansion M1)_ — invitee-facing; root-mounted at
+  `/invitations`; all require `x-user-id` (`requireUser`).
+  - `GET /invitations` — the caller's **pending** invitations, enriched with
+    `group_name`, `group_disease`, `inviter_name` for display.
+  - `POST /invitations/:id/accept` — invitee only (403 otherwise, 404 if
+    missing); marks the invite accepted **and** joins the group (membership is
+    idempotent); 200 `{ status: 'accepted', group_id }`.
+  - `POST /invitations/:id/decline` — invitee only; marks declined; 204.
 - **Discussions** _(chunk 8)_ — all discussion routes live in one root-mounted
   router. `reply_count` is derived (COUNT of replies).
   - `GET /groups/:groupId/discussions` — public; `Discussion[]` newest first.
@@ -392,16 +435,27 @@ summary? }`; `content` required non-empty (400 otherwise); 404 if the group
     200/403/404.
   - `DELETE /replies/:id` — `requireUser`; author **or admin** (403 otherwise,
     404 if missing); 204.
-- **Notifications** _(chunk 10)_ — plain REST; global demo list (not
-  user-scoped), matching the frontend's `getNotifications()`.
-  - `GET /notifications` — `Notification[]`, newest first.
-  - `POST /notifications` — **admin** (`requireAdmin`); `{ title, body, trial_id? }`;
-    201 (`read: false`). Admins create announcements here; the future n8n
-    workflow authenticates as the admin to log interactions (TODO: n8n, later
-    seminar; AI email summary deferred to seminar 6).
+- **Notifications** _(chunk 10; user-scoping added for the recommendation
+  workflow)_ — plain REST. A notification is either a **global announcement**
+  (`user_id` NULL) or a **per-user recommendation record** (`user_id` set).
+  - `GET /notifications` — global announcements only (`user_id IS NULL`), newest
+    first; matches the frontend's `getNotifications()`.
+  - `GET /notifications?user_id=<id>` — that user's recommendation history,
+    newest first (400 on a blank `user_id`). The recommendation workflow reads
+    this to **skip trials already sent** (each row carries the `trial_id`
+    recommended).
+  - `POST /notifications` — **admin** (`requireAdmin`);
+    `{ title, body, trial_id?, user_id? }`; 201 (`read: false`). With no
+    `user_id` it's a global announcement. With **both** `user_id` and `trial_id`
+    it's a per-user recommendation record and the write is **idempotent**: if
+    that trial was already recorded as sent to that user it returns **200** with
+    the existing record (never a duplicate — backed by the partial
+    `UNIQUE(user_id, trial_id)` index). The recommendation n8n workflow
+    authenticates as the admin and POSTs one per emailed trial (step 7 — "save
+    notification history"). AI email body/summary is produced in n8n.
   - `PATCH /notifications/:id` — `{ read }`; marks read/unread (open to any
     user); 404 if unknown.
-  - `DELETE /notifications/:id` — **admin**; removes an announcement; 204/404.
+  - `DELETE /notifications/:id` — **admin**; removes a notification; 204/404.
 - **AI smart features** _(seminar 6)_ — `src/routes/ai.ts`, mounted at `/ai`.
   Every route goes through the LLM abstraction layer (§ AI / LLM layer), never
   the OpenAI SDK directly; validates the model's JSON; and on a final AI failure
@@ -411,10 +465,10 @@ summary? }`; `content` required non-empty (400 otherwise); 404 if the group
     stored). Body `{ trial_id, age (1–129), gender, condition, treatment? }`;
     400 on invalid input, 404 if the trial is unknown. Returns
     `EligibilityResult` `{ verdict: 'likely'|'possibly'|'unlikely', headline,
-    matches[], gaps[], note }` (Chat Completions, Structured Outputs).
+matches[], gaps[], note }` (Chat Completions, Structured Outputs).
   - `POST /ai/enhance-post` — `requireUser`. Body `{ message, title?,
-    groupName }` (400 on empty message, 401 without identity). Polishes a
+groupName }` (400 on empty message, 401 without identity). Polishes a
     community post: returns `PostEnhancement` `{ title, improvedContent, tags[],
-    summary }` (grammar/readability, a title, a one-line summary and up to four
+summary }` (grammar/readability, a title, a one-line summary and up to four
     tags from the fixed community set — capped in code since strict Structured
     Outputs rejects `maxItems`). Suggestion only; never stored.

@@ -15,6 +15,7 @@ const createUserSchema = z.object({
   display_name: z.string().trim().min(1),
   age: z.number().int().positive().optional(),
   city: z.string().trim().optional(),
+  country: z.string().trim().optional(),
   interests: interestsSchema,
 })
 
@@ -23,6 +24,7 @@ const patchUserSchema = z
     display_name: z.string().trim().min(1),
     age: z.number().int().positive().nullable(),
     city: z.string().trim().nullable(),
+    country: z.string().trim().nullable(),
     interests: interestsSchema,
   })
   .partial()
@@ -39,12 +41,13 @@ function getUser(id: string): User | null {
 }
 
 const upsertStmt = db.prepare(`
-  INSERT INTO users (id, display_name, age, city, interests, created_at)
-  VALUES (@id, @display_name, @age, @city, @interests, @created_at)
+  INSERT INTO users (id, display_name, age, city, country, interests, created_at)
+  VALUES (@id, @display_name, @age, @city, @country, @interests, @created_at)
   ON CONFLICT(id) DO UPDATE SET
     display_name = excluded.display_name,
     age = excluded.age,
     city = excluded.city,
+    country = excluded.country,
     interests = excluded.interests
 `)
 
@@ -54,6 +57,7 @@ function writeUser(user: User): void {
     display_name: user.display_name,
     age: user.age ?? null,
     city: user.city ?? null,
+    country: user.country ?? null,
     interests: JSON.stringify(user.interests),
     created_at: user.created_at,
   })
@@ -76,6 +80,7 @@ usersRouter.post(
       display_name: body.display_name,
       age: body.age,
       city: body.city,
+      country: body.country,
       interests: body.interests,
       created_at: existing?.created_at ?? new Date().toISOString(),
       // Role/email are never accepted from the request body — role is only ever
@@ -91,6 +96,22 @@ usersRouter.post(
 
 // GET /users?interest=<Disease> — all users, or those following a disease.
 usersRouter.get('/', (req: Request, res: Response) => {
+  // ?search=<q> — case-insensitive display_name match, for the invite dialog's
+  // "invite an existing ClinicalMatch user" search. Takes precedence over
+  // ?interest= when both are present.
+  const search = req.query.search
+  if (typeof search === 'string' && search.trim()) {
+    const q = `%${search.trim().toLowerCase()}%`
+    const rows = db
+      .prepare(
+        `SELECT * FROM users WHERE LOWER(display_name) LIKE ?
+         ORDER BY display_name LIMIT 25`
+      )
+      .all(q)
+    res.json(rows.map((r) => rowToUser(r as never)))
+    return
+  }
+
   const interest = req.query.interest
   if (interest === undefined) {
     const rows = db
@@ -141,6 +162,9 @@ usersRouter.patch(
       }),
       ...(patch.age !== undefined && { age: patch.age ?? undefined }),
       ...(patch.city !== undefined && { city: patch.city ?? undefined }),
+      ...(patch.country !== undefined && {
+        country: patch.country ?? undefined,
+      }),
       ...(patch.interests !== undefined && { interests: patch.interests }),
     }
     writeUser(updated)

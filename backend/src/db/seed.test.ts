@@ -62,12 +62,65 @@ describe('seed', () => {
     expect(disc.reply_count).toBe(2)
   })
 
+  it('seeds fictional members, moderators, chat history, and group rules', () => {
+    const members = db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM group_memberships WHERE user_id LIKE 'seed-%'"
+      )
+      .get() as { n: number }
+    expect(members.n).toBe(14)
+
+    const mods = db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM group_memberships WHERE role = 'moderator'"
+      )
+      .get() as { n: number }
+    expect(mods.n).toBeGreaterThanOrEqual(5)
+
+    const msgs = db
+      .prepare('SELECT COUNT(*) AS n FROM group_messages')
+      .get() as {
+      n: number
+    }
+    expect(msgs.n).toBe(7)
+
+    // Seeded users are clearly fictional: `seed-` id prefix and no email.
+    const persona = db
+      .prepare("SELECT id, email FROM users WHERE id = 'seed-maria'")
+      .get() as { id: string; email: string | null }
+    expect(persona.id).toBe('seed-maria')
+    expect(persona.email).toBeNull()
+
+    // Group rules round-trip through the JSON-in-TEXT column.
+    const g = db
+      .prepare("SELECT rules FROM support_groups WHERE id = 'g-bc'")
+      .get() as { rules: string }
+    expect(JSON.parse(g.rules).length).toBeGreaterThan(0)
+  })
+
   it('is safe to re-run (no duplicates)', () => {
     seed(db)
     const count = db.prepare('SELECT COUNT(*) AS n FROM trials').get() as {
       n: number
     }
     expect(count.n).toBe(10)
+    // Community seed rows do not accumulate on re-run.
+    expect(
+      (
+        db
+          .prepare(
+            "SELECT COUNT(*) AS n FROM group_memberships WHERE user_id LIKE 'seed-%'"
+          )
+          .get() as { n: number }
+      ).n
+    ).toBe(14)
+    expect(
+      (
+        db.prepare('SELECT COUNT(*) AS n FROM group_messages').get() as {
+          n: number
+        }
+      ).n
+    ).toBe(7)
   })
 
   it('production seeding leaves trials to CTIS (no fictional trials, community still seeded)', () => {

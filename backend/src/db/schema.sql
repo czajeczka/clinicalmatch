@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS support_groups (
   disease      TEXT NOT NULL,
   description  TEXT NOT NULL,
   color        TEXT NOT NULL,
+  rules        TEXT,          -- json: string[] of community guidelines (nullable)
   member_count INTEGER NOT NULL DEFAULT 0
 );
 
@@ -69,6 +70,7 @@ CREATE TABLE IF NOT EXISTS users (
   display_name TEXT NOT NULL,
   age          INTEGER,
   city         TEXT,
+  country      TEXT,                        -- home country (used for trial matching)
   interests    TEXT NOT NULL DEFAULT '[]', -- json: Disease[]
   created_at   TEXT NOT NULL,
   email        TEXT,
@@ -108,8 +110,34 @@ CREATE TABLE IF NOT EXISTS group_memberships (
   id         TEXT PRIMARY KEY,
   user_id    TEXT NOT NULL,
   group_id   TEXT NOT NULL,
+  role       TEXT NOT NULL DEFAULT 'member', -- 'member' | 'moderator' | 'admin'
   created_at TEXT NOT NULL,
   UNIQUE (user_id, group_id)
+);
+
+-- Community CHAT: flat, chronological, group-scoped messages, distinct from the
+-- thread-based `discussions` forum. Member-gated at the API layer. Extension
+-- points reserved for later (own tables/columns): replies (parent_id),
+-- reactions, attachments, edited_at, pinned.
+CREATE TABLE IF NOT EXISTS group_messages (
+  id          TEXT PRIMARY KEY,
+  group_id    TEXT NOT NULL,
+  author_id   TEXT NOT NULL,
+  author_name TEXT NOT NULL,   -- denormalised snapshot (matches discussions/replies)
+  content     TEXT NOT NULL,
+  created_at  TEXT NOT NULL
+);
+
+-- Invitations to join a support group: a member invites another ClinicalMatch
+-- user, who then accepts (-> membership) or declines.
+CREATE TABLE IF NOT EXISTS group_invitations (
+  id           TEXT PRIMARY KEY,
+  group_id     TEXT NOT NULL,
+  inviter_id   TEXT NOT NULL,
+  invitee_id   TEXT NOT NULL,
+  status       TEXT NOT NULL DEFAULT 'pending', -- 'pending' | 'accepted' | 'declined'
+  created_at   TEXT NOT NULL,
+  responded_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS notifications (
@@ -117,6 +145,7 @@ CREATE TABLE IF NOT EXISTS notifications (
   title      TEXT NOT NULL,
   body       TEXT NOT NULL,
   trial_id   TEXT,
+  user_id    TEXT,                       -- NULL = global announcement; set = a per-user recommendation/delivery record
   created_at TEXT NOT NULL,
   read       INTEGER NOT NULL DEFAULT 0 -- 0 | 1
 );
@@ -169,3 +198,9 @@ CREATE INDEX IF NOT EXISTS idx_discussions_group ON discussions (group_id);
 CREATE INDEX IF NOT EXISTS idx_replies_discussion ON replies (discussion_id);
 CREATE INDEX IF NOT EXISTS idx_saved_user ON saved_trials (user_id);
 CREATE INDEX IF NOT EXISTS idx_memberships_user ON group_memberships (user_id);
+CREATE INDEX IF NOT EXISTS idx_memberships_group ON group_memberships (group_id);
+CREATE INDEX IF NOT EXISTS idx_group_messages_group ON group_messages (group_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_invitations_invitee ON group_invitations (invitee_id, status);
+-- A user can hold at most one PENDING invite per group (accepted/declined don't collide).
+CREATE UNIQUE INDEX IF NOT EXISTS idx_invite_pending
+  ON group_invitations (group_id, invitee_id) WHERE status = 'pending';

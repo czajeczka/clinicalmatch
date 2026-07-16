@@ -1,6 +1,7 @@
 import type {
   AppNotification,
   Discussion,
+  GroupMessage,
   Reply,
   SupportGroup,
   Trial,
@@ -84,13 +85,37 @@ export function rowToTrial(row: TrialRow, countries?: string[]): Trial {
   }
 }
 
-export function rowToGroup(row: SupportGroup): SupportGroup {
-  return { ...row, member_count: Number(row.member_count) }
+// Raw support_groups row: `rules` is JSON-in-TEXT; `member_count` is the live
+// value from the query (may arrive as string from SQLite aggregates).
+type GroupRow = Omit<SupportGroup, 'member_count' | 'rules'> & {
+  member_count: number | string
+  rules: string | null
 }
 
-type UserRow = Omit<User, 'interests' | 'age' | 'email' | 'role'> & {
+export function rowToGroup(row: GroupRow): SupportGroup {
+  return {
+    id: row.id,
+    name: row.name,
+    disease: row.disease,
+    description: row.description,
+    color: row.color,
+    rules: parseArray(row.rules),
+    member_count: Number(row.member_count),
+  }
+}
+
+export function rowToGroupMessage(row: GroupMessage): GroupMessage {
+  return { ...row }
+}
+
+type UserRow = Omit<
+  User,
+  'interests' | 'age' | 'email' | 'role' | 'city' | 'country'
+> & {
   interests: string
   age: number | null
+  city: string | null
+  country: string | null
   email: string | null
   role: string | null
 }
@@ -101,6 +126,7 @@ export function rowToUser(row: UserRow): User {
     display_name: row.display_name,
     age: row.age ?? undefined,
     city: row.city ?? undefined,
+    country: row.country ?? undefined,
     interests: parseArray(row.interests) as User['interests'],
     created_at: row.created_at,
     email: row.email ?? undefined,
@@ -134,9 +160,13 @@ export function rowToReply(row: Reply): Reply {
   return { ...row }
 }
 
-type NotificationRow = Omit<AppNotification, 'read' | 'trial_id'> & {
+type NotificationRow = Omit<
+  AppNotification,
+  'read' | 'trial_id' | 'user_id'
+> & {
   read: number
   trial_id: string | null
+  user_id: string | null
 }
 
 export function rowToNotification(row: NotificationRow): AppNotification {
@@ -145,6 +175,7 @@ export function rowToNotification(row: NotificationRow): AppNotification {
     title: row.title,
     body: row.body,
     trial_id: row.trial_id ?? undefined,
+    user_id: row.user_id ?? undefined,
     created_at: row.created_at,
     read: row.read === 1,
   }

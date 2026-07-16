@@ -1,6 +1,8 @@
 import type {
   AppNotification,
   Discussion,
+  GroupMessage,
+  MembershipRole,
   Reply,
   SupportGroup,
   Trial,
@@ -325,6 +327,16 @@ export const SEED_TRIALS: Trial[] = [
   },
 ]
 
+// Shared peer-support community guidelines. Deliberately emphasise the
+// informational-only / not-medical-advice framing that ClinicalMatch carries on
+// every community surface.
+export const GROUP_RULES: string[] = [
+  'Be kind, respectful, and supportive — everyone here is navigating something hard.',
+  'Share personal experiences, not medical advice. Treatment decisions belong with your care team.',
+  "Protect privacy: don't share other people's personal or health details.",
+  'No promotion, spam, or selling of products or services.',
+]
+
 export const SEED_GROUPS: SupportGroup[] = [
   {
     id: 'g-bc',
@@ -333,6 +345,7 @@ export const SEED_GROUPS: SupportGroup[] = [
     description:
       'A warm space to share experiences, questions, and encouragement through breast cancer treatment and beyond.',
     color: '#C86B98',
+    rules: GROUP_RULES,
     member_count: 214,
   },
   {
@@ -342,6 +355,7 @@ export const SEED_GROUPS: SupportGroup[] = [
     description:
       'Tips, wins, and support for everyday life with Type 2 Diabetes — food, activity, and staying motivated.',
     color: '#2F8FB3',
+    rules: GROUP_RULES,
     member_count: 389,
   },
   {
@@ -351,6 +365,7 @@ export const SEED_GROUPS: SupportGroup[] = [
     description:
       'For anyone navigating rheumatoid arthritis — flare-ups, treatments, and finding what works.',
     color: '#B5762B',
+    rules: GROUP_RULES,
     member_count: 156,
   },
   {
@@ -360,6 +375,7 @@ export const SEED_GROUPS: SupportGroup[] = [
     description:
       'Honest, judgement-free conversation about life with Crohn’s disease.',
     color: '#8A6BB0',
+    rules: GROUP_RULES,
     member_count: 173,
   },
   {
@@ -369,6 +385,7 @@ export const SEED_GROUPS: SupportGroup[] = [
     description:
       'A supportive group for people living with multiple sclerosis and those who care for them.',
     color: '#4C8C6B',
+    rules: GROUP_RULES,
     member_count: 201,
   },
 ]
@@ -458,6 +475,260 @@ export const SEED_REPLIES: Reply[] = [
     content:
       'Planning breaks helps me too. I also try to do the most demanding tasks in the morning.',
     created_at: '2026-07-12T09:45:00.000Z',
+  },
+]
+
+// ---- Community members, memberships, and starter chat ----
+// FICTIONAL personas. Every id is prefixed `seed-` so they are trivially
+// distinguishable from real device users (whose ids are random UUIDs) — e.g.
+// `SELECT * FROM users WHERE id LIKE 'seed-%'`. They carry NO email and role
+// 'user'; moderator standing lives on the membership, not the user.
+export interface SeedUser {
+  id: string
+  display_name: string
+  interests: string[]
+  created_at: string
+}
+
+export const SEED_MEMBER_USERS: SeedUser[] = [
+  {
+    id: 'seed-maria',
+    display_name: 'Maria',
+    interests: ['Type 2 Diabetes'],
+    created_at: '2026-06-20T09:00:00.000Z',
+  },
+  {
+    id: 'seed-tomek',
+    display_name: 'Tomek',
+    interests: ['Type 2 Diabetes'],
+    created_at: '2026-06-21T09:00:00.000Z',
+  },
+  {
+    id: 'seed-ok',
+    display_name: 'Ola',
+    interests: ['Type 2 Diabetes'],
+    created_at: '2026-06-22T09:00:00.000Z',
+  },
+  {
+    id: 'seed-lena',
+    display_name: 'Lena',
+    interests: ['Breast Cancer'],
+    created_at: '2026-06-20T09:00:00.000Z',
+  },
+  {
+    id: 'seed-sofia',
+    display_name: 'Sofia',
+    interests: ['Breast Cancer'],
+    created_at: '2026-06-23T09:00:00.000Z',
+  },
+  {
+    id: 'seed-hannah',
+    display_name: 'Hannah',
+    interests: ['Breast Cancer', "Crohn's Disease"],
+    created_at: '2026-06-24T09:00:00.000Z',
+  },
+  {
+    id: 'seed-david',
+    display_name: 'David',
+    interests: ['Multiple Sclerosis'],
+    created_at: '2026-06-20T09:00:00.000Z',
+  },
+  {
+    id: 'seed-priya',
+    display_name: 'Priya',
+    interests: ['Multiple Sclerosis', 'Rheumatoid Arthritis'],
+    created_at: '2026-06-25T09:00:00.000Z',
+  },
+  {
+    id: 'seed-noah',
+    display_name: 'Noah',
+    interests: ['Multiple Sclerosis', "Crohn's Disease"],
+    created_at: '2026-06-26T09:00:00.000Z',
+  },
+  {
+    id: 'seed-james',
+    display_name: 'James',
+    interests: ['Type 2 Diabetes', 'Rheumatoid Arthritis'],
+    created_at: '2026-06-27T09:00:00.000Z',
+  },
+]
+
+export interface SeedMembership {
+  id: string
+  user_id: string
+  group_id: string
+  role: MembershipRole
+  created_at: string
+}
+
+// One moderator per group; the rest are members. joined date = created_at.
+export const SEED_MEMBERSHIPS: SeedMembership[] = [
+  // g-t2d
+  {
+    id: 'gm-seed-01',
+    user_id: 'seed-maria',
+    group_id: 'g-t2d',
+    role: 'moderator',
+    created_at: '2026-06-20T09:05:00.000Z',
+  },
+  {
+    id: 'gm-seed-02',
+    user_id: 'seed-tomek',
+    group_id: 'g-t2d',
+    role: 'member',
+    created_at: '2026-06-21T10:00:00.000Z',
+  },
+  {
+    id: 'gm-seed-03',
+    user_id: 'seed-ok',
+    group_id: 'g-t2d',
+    role: 'member',
+    created_at: '2026-06-22T11:00:00.000Z',
+  },
+  {
+    id: 'gm-seed-04',
+    user_id: 'seed-james',
+    group_id: 'g-t2d',
+    role: 'member',
+    created_at: '2026-06-27T11:00:00.000Z',
+  },
+  // g-bc
+  {
+    id: 'gm-seed-05',
+    user_id: 'seed-lena',
+    group_id: 'g-bc',
+    role: 'moderator',
+    created_at: '2026-06-20T09:05:00.000Z',
+  },
+  {
+    id: 'gm-seed-06',
+    user_id: 'seed-sofia',
+    group_id: 'g-bc',
+    role: 'member',
+    created_at: '2026-06-23T10:00:00.000Z',
+  },
+  {
+    id: 'gm-seed-07',
+    user_id: 'seed-hannah',
+    group_id: 'g-bc',
+    role: 'member',
+    created_at: '2026-06-24T10:00:00.000Z',
+  },
+  // g-ms
+  {
+    id: 'gm-seed-08',
+    user_id: 'seed-david',
+    group_id: 'g-ms',
+    role: 'moderator',
+    created_at: '2026-06-20T09:05:00.000Z',
+  },
+  {
+    id: 'gm-seed-09',
+    user_id: 'seed-priya',
+    group_id: 'g-ms',
+    role: 'member',
+    created_at: '2026-06-25T10:00:00.000Z',
+  },
+  {
+    id: 'gm-seed-10',
+    user_id: 'seed-noah',
+    group_id: 'g-ms',
+    role: 'member',
+    created_at: '2026-06-26T10:00:00.000Z',
+  },
+  // g-ra
+  {
+    id: 'gm-seed-11',
+    user_id: 'seed-james',
+    group_id: 'g-ra',
+    role: 'moderator',
+    created_at: '2026-06-27T09:05:00.000Z',
+  },
+  {
+    id: 'gm-seed-12',
+    user_id: 'seed-priya',
+    group_id: 'g-ra',
+    role: 'member',
+    created_at: '2026-06-25T11:00:00.000Z',
+  },
+  // g-cd
+  {
+    id: 'gm-seed-13',
+    user_id: 'seed-hannah',
+    group_id: 'g-cd',
+    role: 'moderator',
+    created_at: '2026-06-24T09:05:00.000Z',
+  },
+  {
+    id: 'gm-seed-14',
+    user_id: 'seed-noah',
+    group_id: 'g-cd',
+    role: 'member',
+    created_at: '2026-06-26T11:00:00.000Z',
+  },
+]
+
+// Starter chat history for a few groups. g-ra and g-cd are intentionally left
+// empty to exercise the chat empty-state in the UI.
+export const SEED_GROUP_MESSAGES: GroupMessage[] = [
+  {
+    id: 'msg-seed-01',
+    group_id: 'g-t2d',
+    author_id: 'seed-maria',
+    author_name: 'Maria',
+    content: 'Welcome everyone 💙 So glad this space exists.',
+    created_at: '2026-07-09T09:00:00.000Z',
+  },
+  {
+    id: 'msg-seed-02',
+    group_id: 'g-t2d',
+    author_id: 'seed-tomek',
+    author_name: 'Tomek',
+    content:
+      'Thanks Maria! Quick tip that helped me: a short walk after meals.',
+    created_at: '2026-07-09T09:15:00.000Z',
+  },
+  {
+    id: 'msg-seed-03',
+    group_id: 'g-t2d',
+    author_id: 'seed-ok',
+    author_name: 'Ola',
+    content:
+      'Same here. Batch-cooking on Sundays keeps me on track during the week.',
+    created_at: '2026-07-09T10:02:00.000Z',
+  },
+  {
+    id: 'msg-seed-04',
+    group_id: 'g-bc',
+    author_id: 'seed-lena',
+    author_name: 'Lena',
+    content: 'Sending strength to everyone starting treatment this week 🌸',
+    created_at: '2026-07-10T08:30:00.000Z',
+  },
+  {
+    id: 'msg-seed-05',
+    group_id: 'g-bc',
+    author_id: 'seed-sofia',
+    author_name: 'Sofia',
+    content: 'Thank you Lena. This group has helped me feel less alone.',
+    created_at: '2026-07-10T09:10:00.000Z',
+  },
+  {
+    id: 'msg-seed-06',
+    group_id: 'g-ms',
+    author_id: 'seed-david',
+    author_name: 'David',
+    content:
+      'How is everyone managing the heat this week? Fatigue has been rough.',
+    created_at: '2026-07-12T07:45:00.000Z',
+  },
+  {
+    id: 'msg-seed-07',
+    group_id: 'g-ms',
+    author_id: 'seed-priya',
+    author_name: 'Priya',
+    content: 'Cooling vests helped me more than I expected — worth a try.',
+    created_at: '2026-07-12T08:20:00.000Z',
   },
 ]
 

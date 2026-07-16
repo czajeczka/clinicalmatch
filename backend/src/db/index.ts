@@ -31,6 +31,19 @@ export function applySchema(database: DB): void {
   // Role-based access (added later): backfill onto existing users tables.
   ensureColumn(database, 'users', 'email', 'email TEXT')
   ensureColumn(database, 'users', 'role', "role TEXT NOT NULL DEFAULT 'user'")
+  // Home country (used by the recommendation workflow to match trials).
+  ensureColumn(database, 'users', 'country', 'country TEXT')
+  // Per-user notification scoping (recommendation history / delivery log).
+  ensureColumn(database, 'notifications', 'user_id', 'user_id TEXT')
+  // Community expansion: member roles + group rules (backfill existing DBs;
+  // fresh DBs already get these from schema.sql above).
+  ensureColumn(
+    database,
+    'group_memberships',
+    'role',
+    "role TEXT NOT NULL DEFAULT 'member'"
+  )
+  ensureColumn(database, 'support_groups', 'rules', 'rules TEXT')
   // CTIS importer columns added after the sync tables first shipped.
   ensureColumn(
     database,
@@ -71,6 +84,18 @@ export function applySchema(database: DB): void {
   // Index on the migrated sponsor_id column (created after ensureColumn).
   database.exec(
     'CREATE INDEX IF NOT EXISTS idx_trials_sponsor ON trials (sponsor_id)'
+  )
+  // Notification indexes (created after the user_id column migration above).
+  // The partial UNIQUE index makes per-user recommendations idempotent: a given
+  // trial can be recorded as sent to a given user only once, so the workflow can
+  // never double-send. Global announcements (user_id NULL) are unaffected.
+  database.exec(
+    'CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications (user_id)'
+  )
+  database.exec(
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_notifications_user_trial ' +
+      'ON notifications (user_id, trial_id) ' +
+      'WHERE user_id IS NOT NULL AND trial_id IS NOT NULL'
   )
   // Seed the single scheduler-state row.
   database.prepare('INSERT OR IGNORE INTO sync_state (id) VALUES (1)').run()

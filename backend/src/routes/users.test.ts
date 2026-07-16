@@ -33,6 +33,30 @@ describe('users endpoints', () => {
     expect(byInterest.body.map((u: { id: string }) => u.id)).toContain(id)
   })
 
+  it('stores and returns country (used by the recommendation workflow)', async () => {
+    const create = await request(app)
+      .post('/users')
+      .send({
+        display_name: 'Ola',
+        age: 41,
+        country: 'Poland',
+        interests: ['Breast Cancer'],
+      })
+    expect(create.status).toBe(201)
+    expect(create.body.country).toBe('Poland')
+    expect(create.body.age).toBe(41)
+
+    const id = create.body.id as string
+    const patched = await request(app)
+      .patch(`/users/${id}`)
+      .send({ country: 'Germany' })
+    expect(patched.status).toBe(200)
+    expect(patched.body.country).toBe('Germany')
+
+    const fetched = await request(app).get(`/users/${id}`)
+    expect(fetched.body.country).toBe('Germany')
+  })
+
   it('upserts when a client-generated id is provided (200 on second write)', async () => {
     const first = await request(app)
       .post('/users')
@@ -73,6 +97,17 @@ describe('users endpoints', () => {
     const res = await request(app).get('/users?interest=Lung%20Cancer')
     expect(res.status).toBe(200)
     expect(Array.isArray(res.body)).toBe(true)
+  })
+
+  it('searches users by display name (?search=) for the invite dialog', async () => {
+    await request(app).post('/users').send({
+      id: 'search-amelia',
+      display_name: 'Amelia Searchtest',
+      interests: [],
+    })
+    const res = await request(app).get('/users?search=ameli')
+    expect(res.status).toBe(200)
+    expect(res.body.map((u: { id: string }) => u.id)).toContain('search-amelia')
   })
 })
 
