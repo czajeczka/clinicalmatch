@@ -96,11 +96,15 @@ no backend/schema changes were needed.
 - **Real (backend):** communities list + join/leave (`getGroups`,
   memberships), the discussion feed and posts (`getGroupDiscussions`,
   `createDiscussion` with title/body/tags/summary), comments (`replies`), the
-  AI post assistant (`enhancePost` → `/ai/enhance-post`), and the member-gated
-  **community chat** (`getGroupMessages` / `postGroupMessage` →
-  `/groups/:id/messages`), surfaced by the `GroupChat` panel in the `Board`
-  sidebar. The chat only fetches when the device is a member (non-members see a
-  join prompt; the backend also enforces 403); posting reloads the thread.
+  AI post assistant (`enhancePost` → `/ai/enhance-post`), the **real member
+  roster + roles** (`getGroupMembers` → `/groups/:id/members`, `GroupMembers`
+  component behind the Board's Members tab — moderators first, role badges),
+  and the member-gated **community chat** (`getGroupMessages` /
+  `postGroupMessage` → `/groups/:id/messages`), surfaced by the `GroupChat`
+  panel in the `Board` sidebar. The chat only fetches when the device is a
+  member (non-members see a join prompt; the backend also enforces 403);
+  posting reloads the thread. NB: the real member roster is distinct from the
+  local-mock member _directory_ below, which still powers buddy discovery.
 - **`lib/community.ts` (local layer):** reactions (❤️ Support · 🤗 Hug · 🙏
   Thinking of you · 💙 Helpful), reports, community meta (cover gradient, online
   count, moderators, guidelines), member directory + profiles, buddy candidates
@@ -108,15 +112,16 @@ no backend/schema changes were needed.
     seeded from stable ids and persisted per device. `TODO:` promote to real
     endpoints in a future backend seminar.
 - **Pages:** `Support` (community list + search + safety notice), `Board`
-  (community home: cover, safety notice, search over discussions/members/tags,
-  create post, pinned, trending, feed, meetups, members, rules), `Buddy`
+  (community home with **Discussions / Members** tabs: cover, safety notice,
+  search over discussions/members/tags, create post, pinned, trending, feed,
+  chat, meetups, real member roster, rules), `Buddy`
   (`/support/buddies` — filter + send requests), `Thread` (post detail with
   reactions + reporting).
 - **Components:** `CommunityCard`, `CommunityCover`, `PostCard`, `ReactionBar`,
   `ReportDialog`, `MemberCard`, `MemberProfileSheet`, `MeetupCard`, `GroupChat`
-  (member-gated community chat), `SafetyNotice`, `Avatar`, and the extended
-  `ComposeSheet` (tags, anonymous, AI). Every community surface shows the
-  peer-support safety notice.
+  (member-gated community chat), `GroupMembers` (real roster + role badges),
+  `SafetyNotice`, `Avatar`, and the extended `ComposeSheet` (tags, anonymous,
+  AI). Every community surface shows the peer-support safety notice.
 
 ## Dashboard (Home)
 

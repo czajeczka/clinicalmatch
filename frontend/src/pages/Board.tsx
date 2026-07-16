@@ -10,6 +10,7 @@ import { SafetyNotice } from '@/components/SafetyNotice'
 import { ReportDialog } from '@/components/ReportDialog'
 import { ComposeSheet } from '@/components/ComposeSheet'
 import { GroupChat } from '@/components/GroupChat'
+import { GroupMembers } from '@/components/GroupMembers'
 import { Card } from '@/components/Card'
 import { Button } from '@/components/Button'
 import { Avatar } from '@/components/Avatar'
@@ -25,6 +26,7 @@ import {
   ShieldIcon,
 } from '@/components/icons'
 import { useAsync } from '@/hooks/useAsync'
+import { cn } from '@/lib/cn'
 import { api } from '@/mock/mockApi'
 import { useApp } from '@/store/store'
 import {
@@ -49,6 +51,7 @@ export function Board() {
   const navigate = useNavigate()
   const { isJoined, toggleJoin } = useApp()
   const [composeOpen, setComposeOpen] = useState(false)
+  const [tab, setTab] = useState<'discussions' | 'members'>('discussions')
   const [query, setQuery] = useState('')
   const [reportTarget, setReportTarget] = useState<{
     type: ReportTarget
@@ -198,189 +201,222 @@ export function Board() {
 
         <SafetyNotice />
 
-        {/* Toolbar: create + search */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <Button onClick={() => setComposeOpen(true)} className="shrink-0">
-            <PlusIcon className="h-4 w-4" />
-            Create post
-          </Button>
-          <div className="border-border bg-surface focus-within:border-primary/50 focus-within:ring-primary/15 relative flex flex-1 items-center rounded-full border transition-colors focus-within:ring-2">
-            <SearchIcon className="text-text-muted pointer-events-none absolute left-3.5 h-[18px] w-[18px]" />
-            <input
-              type="search"
-              aria-label="Search discussions, members and tags"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search posts, members, tags…"
-              className="text-text placeholder:text-text-muted h-11 w-full rounded-full bg-transparent pr-4 pl-11 text-sm outline-none"
-            />
-          </div>
+        {/* Section tabs: Discussions | Members */}
+        <div
+          role="tablist"
+          aria-label="Community sections"
+          className="border-border inline-flex gap-1 rounded-full border p-1"
+        >
+          {(['discussions', 'members'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => setTab(t)}
+              className={cn(
+                'rounded-full px-4 py-1.5 text-sm font-medium capitalize transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]',
+                tab === t
+                  ? 'bg-primary text-white'
+                  : 'text-text-muted hover:text-text'
+              )}
+            >
+              {t}
+            </button>
+          ))}
         </div>
 
-        {searching ? (
-          <SearchResults
-            query={query}
-            tags={matchedTags}
-            discussions={matchedDiscussions}
-            members={matchedMembers}
-            onTag={(t) => setQuery(t)}
-            onOpenPost={openPost}
-            onReport={(d) => setReportTarget({ type: 'post', id: d.id })}
-            onViewMember={setProfile}
-          />
+        {tab === 'members' ? (
+          <GroupMembers groupId={group.id} />
         ) : (
-          <div className="grid gap-5 md:grid-cols-[1.6fr_1fr]">
-            {/* Feed */}
-            <div className="min-w-0 space-y-4">
-              {loading && <SkeletonList count={4} />}
-              {!loading && error && (
-                <ErrorRetry
-                  message="Couldn’t load this board."
-                  onRetry={reload}
+          <>
+            {/* Toolbar: create + search */}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <Button onClick={() => setComposeOpen(true)} className="shrink-0">
+                <PlusIcon className="h-4 w-4" />
+                Create post
+              </Button>
+              <div className="border-border bg-surface focus-within:border-primary/50 focus-within:ring-primary/15 relative flex flex-1 items-center rounded-full border transition-colors focus-within:ring-2">
+                <SearchIcon className="text-text-muted pointer-events-none absolute left-3.5 h-[18px] w-[18px]" />
+                <input
+                  type="search"
+                  aria-label="Search discussions, members and tags"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search posts, members, tags…"
+                  className="text-text placeholder:text-text-muted h-11 w-full rounded-full bg-transparent pr-4 pl-11 text-sm outline-none"
                 />
-              )}
-              {!loading && !error && all.length === 0 && (
-                <EmptyState
-                  icon={<UsersIcon className="h-8 w-8" />}
-                  title="No discussions yet"
-                  body="Be the first to introduce yourself or ask a question."
-                  actionLabel="Create post"
-                  onAction={() => setComposeOpen(true)}
-                />
-              )}
-              {!loading && !error && all.length > 0 && (
-                <>
-                  {pinned && (
-                    <PostCard
-                      discussion={pinned}
-                      pinned
-                      onOpen={openPost}
-                      onReport={(d) =>
-                        setReportTarget({ type: 'post', id: d.id })
-                      }
-                    />
-                  )}
-                  <h2 className="text-text-muted px-1 font-mono text-xs uppercase">
-                    Latest discussions
-                  </h2>
-                  <div className="flex flex-col gap-4">
-                    {all
-                      .filter((d) => d.id !== pinned?.id)
-                      .map((d) => (
-                        <PostCard
-                          key={d.id}
-                          discussion={d}
-                          onOpen={openPost}
-                          onReport={(disc) =>
-                            setReportTarget({ type: 'post', id: disc.id })
-                          }
-                        />
-                      ))}
-                  </div>
-                </>
-              )}
+              </div>
             </div>
 
-            {/* Sidebar */}
-            <aside className="space-y-5">
-              <GroupChat groupId={group.id} groupName={group.name} />
-
-              {trending.length > 0 && (
-                <SidebarCard
-                  icon={<TrendingIcon className="h-4 w-4" />}
-                  title="Trending"
-                >
-                  <ul className="space-y-2.5">
-                    {trending.map((d) => (
-                      <li key={d.id}>
-                        <button
-                          type="button"
-                          onClick={() => openPost(d)}
-                          className="text-text hover:text-primary block w-full text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
-                        >
-                          <span className="line-clamp-1">
-                            {d.title || d.content.slice(0, 60)}
-                          </span>
-                          <span className="text-text-muted font-mono text-xs">
-                            {d.reply_count}{' '}
-                            {d.reply_count === 1 ? 'reply' : 'replies'}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </SidebarCard>
-              )}
-
-              <SidebarCard
-                icon={<CalendarIcon className="h-4 w-4" />}
-                title="Upcoming meetups"
-              >
-                <div className="space-y-2.5">
-                  {meetups.slice(0, 2).map((m) => (
-                    <MeetupCard key={m.id} meetup={m} />
-                  ))}
-                </div>
-              </SidebarCard>
-
-              <SidebarCard
-                icon={<UsersIcon className="h-4 w-4" />}
-                title="Members"
-              >
-                <div className="mb-3 flex items-center gap-2">
-                  <div className="flex -space-x-2">
-                    {members.slice(0, 5).map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setProfile(m)}
-                        aria-label={`View ${m.nickname}`}
-                        className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
-                      >
-                        <Avatar
-                          initials={m.initials}
-                          color={m.color}
-                          size="sm"
-                          className="ring-surface rounded-full ring-2"
+            {searching ? (
+              <SearchResults
+                query={query}
+                tags={matchedTags}
+                discussions={matchedDiscussions}
+                members={matchedMembers}
+                onTag={(t) => setQuery(t)}
+                onOpenPost={openPost}
+                onReport={(d) => setReportTarget({ type: 'post', id: d.id })}
+                onViewMember={setProfile}
+              />
+            ) : (
+              <div className="grid gap-5 md:grid-cols-[1.6fr_1fr]">
+                {/* Feed */}
+                <div className="min-w-0 space-y-4">
+                  {loading && <SkeletonList count={4} />}
+                  {!loading && error && (
+                    <ErrorRetry
+                      message="Couldn’t load this board."
+                      onRetry={reload}
+                    />
+                  )}
+                  {!loading && !error && all.length === 0 && (
+                    <EmptyState
+                      icon={<UsersIcon className="h-8 w-8" />}
+                      title="No discussions yet"
+                      body="Be the first to introduce yourself or ask a question."
+                      actionLabel="Create post"
+                      onAction={() => setComposeOpen(true)}
+                    />
+                  )}
+                  {!loading && !error && all.length > 0 && (
+                    <>
+                      {pinned && (
+                        <PostCard
+                          discussion={pinned}
+                          pinned
+                          onOpen={openPost}
+                          onReport={(d) =>
+                            setReportTarget({ type: 'post', id: d.id })
+                          }
                         />
-                      </button>
-                    ))}
-                  </div>
-                  <span className="text-text-muted text-xs">
-                    {meta.onlineCount} online
-                  </span>
+                      )}
+                      <h2 className="text-text-muted px-1 font-mono text-xs uppercase">
+                        Latest discussions
+                      </h2>
+                      <div className="flex flex-col gap-4">
+                        {all
+                          .filter((d) => d.id !== pinned?.id)
+                          .map((d) => (
+                            <PostCard
+                              key={d.id}
+                              discussion={d}
+                              onOpen={openPost}
+                              onReport={(disc) =>
+                                setReportTarget({ type: 'post', id: disc.id })
+                              }
+                            />
+                          ))}
+                      </div>
+                    </>
+                  )}
                 </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  fullWidth
-                  onClick={() =>
-                    navigate(
-                      `/support/buddies?disease=${encodeURIComponent(group.disease)}`
-                    )
-                  }
-                >
-                  Find a buddy
-                </Button>
-              </SidebarCard>
 
-              <SidebarCard
-                icon={<ShieldIcon className="h-4 w-4" />}
-                title="Community rules"
-              >
-                <ol className="space-y-2">
-                  {meta.guidelines.map((g, i) => (
-                    <li key={i} className="flex gap-2 text-sm">
-                      <span className="text-primary font-mono text-xs font-semibold">
-                        {i + 1}.
+                {/* Sidebar */}
+                <aside className="space-y-5">
+                  <GroupChat groupId={group.id} groupName={group.name} />
+
+                  {trending.length > 0 && (
+                    <SidebarCard
+                      icon={<TrendingIcon className="h-4 w-4" />}
+                      title="Trending"
+                    >
+                      <ul className="space-y-2.5">
+                        {trending.map((d) => (
+                          <li key={d.id}>
+                            <button
+                              type="button"
+                              onClick={() => openPost(d)}
+                              className="text-text hover:text-primary block w-full text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
+                            >
+                              <span className="line-clamp-1">
+                                {d.title || d.content.slice(0, 60)}
+                              </span>
+                              <span className="text-text-muted font-mono text-xs">
+                                {d.reply_count}{' '}
+                                {d.reply_count === 1 ? 'reply' : 'replies'}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </SidebarCard>
+                  )}
+
+                  <SidebarCard
+                    icon={<CalendarIcon className="h-4 w-4" />}
+                    title="Upcoming meetups"
+                  >
+                    <div className="space-y-2.5">
+                      {meetups.slice(0, 2).map((m) => (
+                        <MeetupCard key={m.id} meetup={m} />
+                      ))}
+                    </div>
+                  </SidebarCard>
+
+                  <SidebarCard
+                    icon={<UsersIcon className="h-4 w-4" />}
+                    title="Members"
+                  >
+                    <div className="mb-3 flex items-center gap-2">
+                      <div className="flex -space-x-2">
+                        {members.slice(0, 5).map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setProfile(m)}
+                            aria-label={`View ${m.nickname}`}
+                            className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
+                          >
+                            <Avatar
+                              initials={m.initials}
+                              color={m.color}
+                              size="sm"
+                              className="ring-surface rounded-full ring-2"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                      <span className="text-text-muted text-xs">
+                        {meta.onlineCount} online
                       </span>
-                      <span className="text-text-muted leading-snug">{g}</span>
-                    </li>
-                  ))}
-                </ol>
-              </SidebarCard>
-            </aside>
-          </div>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      fullWidth
+                      onClick={() =>
+                        navigate(
+                          `/support/buddies?disease=${encodeURIComponent(group.disease)}`
+                        )
+                      }
+                    >
+                      Find a buddy
+                    </Button>
+                  </SidebarCard>
+
+                  <SidebarCard
+                    icon={<ShieldIcon className="h-4 w-4" />}
+                    title="Community rules"
+                  >
+                    <ol className="space-y-2">
+                      {meta.guidelines.map((g, i) => (
+                        <li key={i} className="flex gap-2 text-sm">
+                          <span className="text-primary font-mono text-xs font-semibold">
+                            {i + 1}.
+                          </span>
+                          <span className="text-text-muted leading-snug">
+                            {g}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  </SidebarCard>
+                </aside>
+              </div>
+            )}
+          </>
         )}
       </div>
 

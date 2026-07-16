@@ -97,6 +97,17 @@ export interface Reply {
   created_at: string // ISO
 }
 
+// A member's standing within a group. `admin` is reserved for future use.
+export type MembershipRole = 'member' | 'moderator' | 'admin'
+
+// A row in a group's Members list (membership joined to the user profile).
+export interface GroupMember {
+  user_id: string
+  display_name: string
+  role: MembershipRole
+  joined_at: string // ISO
+}
+
 // A message in a group's community chat (flat + chronological, member-gated).
 export interface GroupMessage {
   id: string

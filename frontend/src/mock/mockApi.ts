@@ -3,6 +3,7 @@ import type {
   Disease,
   Discussion,
   EligibilityResult,
+  GroupMember,
   GroupMessage,
   PlainCriteria,
   PostEnhancement,
@@ -139,6 +140,12 @@ export const api = {
   getGroupDiscussions(groupId: string) {
     return apiClient.get<Discussion[]>(
       `/groups/${encodeURIComponent(groupId)}/discussions`
+    )
+  },
+  // Group members with their role + join date (public; moderators first).
+  getGroupMembers(groupId: string) {
+    return apiClient.get<GroupMember[]>(
+      `/groups/${encodeURIComponent(groupId)}/members`
     )
   },
   // Community chat (members only; the backend gates with 403 for non-members).
