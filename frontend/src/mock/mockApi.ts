@@ -3,6 +3,7 @@ import type {
   Disease,
   Discussion,
   EligibilityResult,
+  GroupInvitation,
   GroupMember,
   GroupMessage,
   PlainCriteria,
@@ -147,6 +148,32 @@ export const api = {
     return apiClient.get<GroupMember[]>(
       `/groups/${encodeURIComponent(groupId)}/members`
     )
+  },
+  // Invitations (members only). Sending returns the pending invite, an existing
+  // pending one (idempotent), or { status: 'already_member' }.
+  inviteToGroup(groupId: string, inviteeId: string) {
+    return apiClient.post<GroupInvitation | { status: 'already_member' }>(
+      `/groups/${encodeURIComponent(groupId)}/invitations`,
+      { invitee_id: inviteeId }
+    )
+  },
+  // The caller's pending invitations (enriched with group + inviter names).
+  getInvitations() {
+    return apiClient.get<GroupInvitation[]>('/invitations')
+  },
+  acceptInvitation(id: string) {
+    return apiClient.post<{ status: 'accepted'; group_id: string }>(
+      `/invitations/${encodeURIComponent(id)}/accept`
+    )
+  },
+  declineInvitation(id: string) {
+    return apiClient.post<void>(
+      `/invitations/${encodeURIComponent(id)}/decline`
+    )
+  },
+  // Find members by display name (backs the invite dialog's people search).
+  searchUsers(query: string) {
+    return apiClient.get<User[]>(`/users${qs({ search: query })}`)
   },
   // Community chat (members only; the backend gates with 403 for non-members).
   getGroupMessages(groupId: string, limit?: number) {

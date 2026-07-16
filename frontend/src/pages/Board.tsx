@@ -11,6 +11,7 @@ import { ReportDialog } from '@/components/ReportDialog'
 import { ComposeSheet } from '@/components/ComposeSheet'
 import { GroupChat } from '@/components/GroupChat'
 import { GroupMembers } from '@/components/GroupMembers'
+import { InviteDialog } from '@/components/InviteDialog'
 import { Card } from '@/components/Card'
 import { Button } from '@/components/Button'
 import { Avatar } from '@/components/Avatar'
@@ -51,6 +52,7 @@ export function Board() {
   const navigate = useNavigate()
   const { isJoined, toggleJoin } = useApp()
   const [composeOpen, setComposeOpen] = useState(false)
+  const [inviteOpen, setInviteOpen] = useState(false)
   const [tab, setTab] = useState<'discussions' | 'members'>('discussions')
   const [query, setQuery] = useState('')
   const [reportTarget, setReportTarget] = useState<{
@@ -227,7 +229,15 @@ export function Board() {
         </div>
 
         {tab === 'members' ? (
-          <GroupMembers groupId={group.id} />
+          <div className="space-y-4">
+            {joined && (
+              <Button onClick={() => setInviteOpen(true)} className="shrink-0">
+                <PlusIcon className="h-4 w-4" />
+                Invite members
+              </Button>
+            )}
+            <GroupMembers groupId={group.id} />
+          </div>
         ) : (
           <>
             {/* Toolbar: create + search */}
@@ -445,6 +455,13 @@ export function Board() {
         open={reportTarget !== null}
         target={reportTarget}
         onClose={() => setReportTarget(null)}
+      />
+
+      <InviteDialog
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        groupId={group.id}
+        groupName={group.name}
       />
 
       <MemberProfileSheet

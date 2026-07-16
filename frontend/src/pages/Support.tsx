@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Header } from '@/layout/Header'
 import { CommunityCard } from '@/components/CommunityCard'
+import { InvitationsInbox } from '@/components/InvitationsInbox'
 import { SafetyNotice } from '@/components/SafetyNotice'
 import { SkeletonList } from '@/components/Skeleton'
 import { ErrorRetry } from '@/components/ErrorRetry'
@@ -46,6 +47,8 @@ export function Support() {
         </p>
 
         <SafetyNotice />
+
+        <InvitationsInbox />
 
         {/* Search communities */}
         <div className="border-border bg-surface focus-within:border-primary/50 focus-within:ring-primary/15 relative flex items-center rounded-full border shadow-[var(--shadow-card)] transition-colors focus-within:ring-2">

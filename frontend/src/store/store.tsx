@@ -33,6 +33,9 @@ interface AppContextValue {
   joinedGroupIds: string[]
   isJoined: (groupId: string) => boolean
   toggleJoin: (groupId: string, groupName?: string) => void
+  // Mark a group joined without toggling (e.g. after accepting an invitation,
+  // where the backend already created the membership).
+  markJoined: (groupId: string) => void
 
   // ownership check for community posts
   isOwn: (authorId: string) => boolean
@@ -180,6 +183,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [joinedGroupIds, setJoined, toast]
   )
 
+  const markJoined = useCallback(
+    (groupId: string) => {
+      setJoined((prev) => (prev.includes(groupId) ? prev : [...prev, groupId]))
+    },
+    [setJoined]
+  )
+
   const isOwn = useCallback(
     (authorId: string) => !!user && authorId === user.id,
     [user]
@@ -195,6 +205,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       joinedGroupIds,
       isJoined,
       toggleJoin,
+      markJoined,
       isOwn,
       isAdmin,
       toasts,
@@ -210,6 +221,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       joinedGroupIds,
       isJoined,
       toggleJoin,
+      markJoined,
       isOwn,
       isAdmin,
       toasts,

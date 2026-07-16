@@ -108,6 +108,23 @@ export interface GroupMember {
   joined_at: string // ISO
 }
 
+export type InvitationStatus = 'pending' | 'accepted' | 'declined'
+
+// An invitation for a user to join a group. The enriched `group_*`/`inviter_*`
+// fields are populated on the invitee-facing GET /invitations view.
+export interface GroupInvitation {
+  id: string
+  group_id: string
+  inviter_id: string
+  invitee_id: string
+  status: InvitationStatus
+  created_at: string // ISO
+  responded_at?: string
+  group_name?: string
+  group_disease?: string
+  inviter_name?: string
+}
+
 // A message in a group's community chat (flat + chronological, member-gated).
 export interface GroupMessage {
   id: string

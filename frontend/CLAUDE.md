@@ -103,15 +103,21 @@ no backend/schema changes were needed.
   `postGroupMessage` → `/groups/:id/messages`), surfaced by the `GroupChat`
   panel in the `Board` sidebar. The chat only fetches when the device is a
   member (non-members see a join prompt; the backend also enforces 403);
-  posting reloads the thread. NB: the real member roster is distinct from the
-  local-mock member _directory_ below, which still powers buddy discovery.
+  posting reloads the thread. Plus **invitations**: members invite others via
+  the `InviteDialog` on the Board Members tab (`searchUsers` →
+  `inviteToGroup`), and invitees accept/decline in the `InvitationsInbox` at the
+  top of the Communities page (`getInvitations` / `acceptInvitation` /
+  `declineInvitation`); accepting calls the store's `markJoined` so the chat and
+  Board gates unlock immediately. NB: the real member roster is distinct from
+  the local-mock member _directory_ below, which still powers buddy discovery.
 - **`lib/community.ts` (local layer):** reactions (❤️ Support · 🤗 Hug · 🙏
   Thinking of you · 💙 Helpful), reports, community meta (cover gradient, online
   count, moderators, guidelines), member directory + profiles, buddy candidates
   - requests, meetups, the 8 post tags, and the anonymous-post convention. All
     seeded from stable ids and persisted per device. `TODO:` promote to real
     endpoints in a future backend seminar.
-- **Pages:** `Support` (community list + search + safety notice), `Board`
+- **Pages:** `Support` (community list + search + safety notice + pending
+  invitations inbox), `Board`
   (community home with **Discussions / Members** tabs: cover, safety notice,
   search over discussions/members/tags, create post, pinned, trending, feed,
   chat, meetups, real member roster, rules), `Buddy`
@@ -120,8 +126,10 @@ no backend/schema changes were needed.
 - **Components:** `CommunityCard`, `CommunityCover`, `PostCard`, `ReactionBar`,
   `ReportDialog`, `MemberCard`, `MemberProfileSheet`, `MeetupCard`, `GroupChat`
   (member-gated community chat), `GroupMembers` (real roster + role badges),
-  `SafetyNotice`, `Avatar`, and the extended `ComposeSheet` (tags, anonymous,
-  AI). Every community surface shows the peer-support safety notice.
+  `InvitationsInbox` (accept/decline pending invites), `InviteDialog` (search +
+  invite members), `SafetyNotice`, `Avatar`, and the extended `ComposeSheet`
+  (tags, anonymous, AI). Every community surface shows the peer-support safety
+  notice.
 
 ## Dashboard (Home)
 
