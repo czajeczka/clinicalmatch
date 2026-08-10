@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Card } from './Card'
 import { Button } from './Button'
 import { UsersIcon, CalendarIcon } from './icons'
@@ -20,6 +21,7 @@ function parts(iso: string) {
 
 /** An upcoming community meetup (mock data). Join is a device-local toggle. */
 export function MeetupCard({ meetup }: { meetup: Meetup }) {
+  const { t } = useTranslation()
   const { toast } = useApp()
   const [joined, setJoined] = useState(() => isMeetupJoined(meetup.id))
   const { day, month, when } = parts(meetup.whenISO)
@@ -28,7 +30,10 @@ export function MeetupCard({ meetup }: { meetup: Meetup }) {
   function toggle() {
     const now = toggleMeetup(meetup.id)
     setJoined(now)
-    toast(now ? 'You’re going 🎉' : 'Left the meetup', 'success')
+    toast(
+      now ? t('meetupCard.joinedToast') : t('meetupCard.leftToast'),
+      'success'
+    )
   }
 
   return (
@@ -53,7 +58,7 @@ export function MeetupCard({ meetup }: { meetup: Meetup }) {
           </span>
           <span className="inline-flex items-center gap-1">
             <UsersIcon className="h-3.5 w-3.5" />
-            {count} going
+            {t('meetupCard.going', { count })}
           </span>
         </div>
       </div>
@@ -62,7 +67,7 @@ export function MeetupCard({ meetup }: { meetup: Meetup }) {
         size="sm"
         onClick={toggle}
       >
-        {joined ? 'Going' : 'Join'}
+        {joined ? t('meetupCard.goingButton') : t('common.join')}
       </Button>
     </Card>
   )

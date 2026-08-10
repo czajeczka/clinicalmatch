@@ -23,6 +23,7 @@ import {
   GlobeIcon,
   FlaskIcon,
   ShieldIcon,
+  ArrowRightIcon,
 } from '@/components/icons'
 import { timeAgo } from '@/lib/format'
 import { useAsync } from '@/hooks/useAsync'
@@ -129,6 +130,9 @@ export function Home() {
   const toTrials = (params: Record<string, string>) =>
     navigate(`/trials?${new URLSearchParams(params).toString()}`)
 
+  // The hero card takes the user to the trials list to explore recommendations.
+  const viewRecommendations = () => navigate('/trials')
+
   const s = stats.data
 
   return (
@@ -212,30 +216,42 @@ export function Home() {
           </div>
         </section>
 
-        {/* Your activity */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <StatTile
-            label="Saved trials"
-            value={savedTrialIds.length}
-            icon={<HeartIcon className="h-5 w-5" />}
-            onClick={() => navigate('/profile')}
+        {/* Your activity — Recommended leads as the hero card, the rest follow */}
+        <div className="space-y-3">
+          <RecommendedHero
+            count={recommendations.length}
+            loading={rec.loading}
+            onView={viewRecommendations}
           />
-          <StatTile
-            label="Communities"
-            value={joinedGroupIds.length}
-            icon={<UsersIcon className="h-5 w-5" />}
-            onClick={() => navigate('/support')}
-          />
-          <StatTile
-            label="Recommended"
-            value={recommendations.length}
-            icon={<SparkIcon className="h-5 w-5" />}
-          />
-          <StatTile
-            label="Recently viewed"
-            value={recent.length}
-            icon={<SearchIcon className="h-5 w-5" />}
-          />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <ActivityCard
+              label="Saved trials"
+              count={savedTrialIds.length}
+              icon={<HeartIcon className="h-5 w-5" />}
+              onOpen={() => navigate('/profile')}
+              emptyText="No saved trials yet"
+              ctaLabel="Save your first trial"
+              onCta={() => navigate('/trials')}
+            />
+            <ActivityCard
+              label="Communities"
+              count={joinedGroupIds.length}
+              icon={<UsersIcon className="h-5 w-5" />}
+              onOpen={() => navigate('/support')}
+              emptyText="Not in any community yet"
+              ctaLabel="Join a community"
+              onCta={() => navigate('/support')}
+            />
+            <ActivityCard
+              label="Recently viewed"
+              count={recent.length}
+              icon={<SearchIcon className="h-5 w-5" />}
+              onOpen={() => navigate('/trials')}
+              emptyText="Nothing viewed yet"
+              ctaLabel="Browse trials"
+              onCta={() => navigate('/trials')}
+            />
+          </div>
         </div>
 
         {/* Quick actions */}
@@ -520,6 +536,90 @@ function HeroStat({
           {label}
         </p>
       </div>
+    </div>
+  )
+}
+
+/** The hero of the activity row: recommendations are the app's core value, so
+ *  this card gets the most visual weight — a full-width, primary-green banner
+ *  with white text, a larger count and a clear primary action. Stacks cleanly
+ *  on mobile (content over button); goes side-by-side from `sm` up. */
+function RecommendedHero({
+  count,
+  loading,
+  onView,
+}: {
+  count: number
+  loading: boolean
+  onView: () => void
+}) {
+  return (
+    <div className="bg-primary flex flex-col gap-4 rounded-[var(--radius-card)] p-5 text-white shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="flex items-center gap-4">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[12px] bg-white/15">
+          <SparkIcon className="h-6 w-6" />
+        </span>
+        <div>
+          <div className="font-display text-4xl leading-none font-semibold">
+            {loading ? (
+              <span className="inline-block h-8 w-12 animate-pulse rounded bg-white/25" />
+            ) : (
+              count
+            )}
+          </div>
+          <p className="mt-1.5 text-sm font-medium text-white/85">
+            Recommended for you
+          </p>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onView}
+        className="text-primary inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-white px-5 font-medium transition-colors hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      >
+        View recommendations
+        <ArrowRightIcon className="h-4 w-4" />
+      </button>
+    </div>
+  )
+}
+
+/** A secondary activity stat. With a positive count it renders the standard
+ *  clickable `StatTile`; at zero it swaps to a friendly empty state — a short
+ *  line plus a call-to-action link — so a first-time dashboard feels alive
+ *  rather than showing a discouraging row of zeroes. The icon shows in both. */
+function ActivityCard({
+  label,
+  count,
+  icon,
+  onOpen,
+  emptyText,
+  ctaLabel,
+  onCta,
+}: {
+  label: string
+  count: number
+  icon: ReactNode
+  onOpen: () => void
+  emptyText: string
+  ctaLabel: string
+  onCta: () => void
+}) {
+  if (count > 0) {
+    return <StatTile label={label} value={count} icon={icon} onClick={onOpen} />
+  }
+  return (
+    <div className="border-border bg-surface flex flex-col rounded-[var(--radius-card)] border p-4 shadow-[var(--shadow-card)]">
+      <span className="text-primary/70">{icon}</span>
+      <p className="text-text mt-2 text-sm font-medium">{emptyText}</p>
+      <button
+        type="button"
+        onClick={onCta}
+        className="text-primary mt-1 inline-flex items-center gap-1 self-start rounded-sm text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
+      >
+        {ctaLabel}
+        <ArrowRightIcon className="h-3.5 w-3.5" />
+      </button>
     </div>
   )
 }

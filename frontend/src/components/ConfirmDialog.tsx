@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useDialog } from '@/hooks/useDialog'
 import { Button } from './Button'
 
@@ -16,11 +17,12 @@ export function ConfirmDialog({
   open,
   title,
   body,
-  confirmLabel = 'Confirm',
+  confirmLabel,
   destructive = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const { t } = useTranslation()
   const ref = useDialog(open, onCancel)
   if (!open) return null
   return (
@@ -44,13 +46,13 @@ export function ConfirmDialog({
         {body && <p className="text-text-muted mt-1.5 text-sm">{body}</p>}
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="ghost" onClick={onCancel}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             variant={destructive ? 'destructive' : 'primary'}
             onClick={onConfirm}
           >
-            {confirmLabel}
+            {confirmLabel ?? t('common.confirm')}
           </Button>
         </div>
       </div>

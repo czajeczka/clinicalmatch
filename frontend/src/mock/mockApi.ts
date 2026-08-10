@@ -3,9 +3,11 @@ import type {
   Disease,
   Discussion,
   EligibilityResult,
+  FindMatchingTrialsInput,
   GroupInvitation,
   GroupMember,
   GroupMessage,
+  MatchingTrialsResult,
   PlainCriteria,
   PostEnhancement,
   Reply,
@@ -395,39 +397,36 @@ export const api = {
     }
   },
 
-  // Eligibility self-check — REAL (seminar 6). Goes through the backend's LLM
-  // abstraction layer (POST /ai/eligibility-check); validated JSON, retry +
-  // calm fallback handled by the backend and useAiAction. Informational only.
+  // Trial-matching recommendation engine — REAL (seminar 6), the primary AI
+  // feature. Sends only the patient profile; the backend ranks the whole
+  // catalogue with OpenAI and returns the best matches (POST
+  // /ai/find-matching-trials). Informational only.
+  findMatchingTrials(
+    input: FindMatchingTrialsInput
+  ): Promise<MatchingTrialsResult> {
+    return apiClient.post<MatchingTrialsResult>(
+      '/ai/find-matching-trials',
+      input
+    )
+  },
+
+  // Single-trial eligibility self-check — REAL (seminar 6). Kept for deep-linked
+  // "check this trial" flows; goes through the backend LLM layer (POST
+  // /ai/eligibility-check). Informational only.
   selfCheck(input: SelfCheckInput): Promise<EligibilityResult> {
     return apiClient.post<EligibilityResult>('/ai/eligibility-check', input)
   },
 
-  async askTrial(trialId: string, question: string): Promise<TrialAnswer> {
-    // TODO: RAG (later seminar) + TODO: LLM API (seminar 6)
-    const trial = mockTrial(trialId)
-    await delay(null, 750)
-    maybeFail(question)
-    const q = question.toLowerCase()
-    const hit = [...trial.inclusion_criteria, ...trial.exclusion_criteria].find(
-      (c) =>
-        q.split(/\W+/).some((w) => w.length > 3 && c.toLowerCase().includes(w))
-    )
-    if (!hit) {
-      return {
-        answer:
-          'The protocol doesn’t appear to cover this specific point. It’s a good question to raise with the study team.',
-        citedSection: 'Not found in this trial’s text',
-        note: 'Informational only — not medical advice. Based only on this trial’s published text.',
-      }
-    }
-    const isExclusion = trial.exclusion_criteria.includes(hit)
-    return {
-      answer: isExclusion
-        ? `This study lists "${hit}" as something that may rule a person out. Please confirm your situation with the study team.`
-        : `This study lists "${hit}" among the criteria to take part. The study team can confirm whether you qualify.`,
-      citedSection: isExclusion ? 'Exclusion criteria' : 'Inclusion criteria',
-      note: 'Informational only — not medical advice. Based only on this trial’s published text.',
-    }
+  // Grounded "Ask about this trial" — REAL (RAG). Sends the selected trial id
+  // and the free-text question to the backend, which retrieves the top matching
+  // excerpts from THAT trial's own text (description + inclusion/exclusion
+  // criteria) and has the LLM answer grounded only in them (POST /ai/ask).
+  // Informational only; the answer always carries the disclaimer.
+  askTrial(trialId: string, question: string): Promise<TrialAnswer> {
+    return apiClient.post<TrialAnswer>('/ai/ask', {
+      trial_id: trialId,
+      question,
+    })
   },
 
   // Community post enhancement — REAL (seminar 6). Routes through the backend's

@@ -1,9 +1,17 @@
-import { describe, it, expect } from 'vitest'
-import { filterTrials, FAIL_TOKEN, api } from './mockApi'
-import { MOCK_TRIALS } from './data'
-import type { Trial } from '@/types'
+import { describe, it, expect, vi } from 'vitest'
 
-const t2d = MOCK_TRIALS.find((t) => t.id === 't-001') as Trial
+// askTrial now delegates to the real backend (POST /ai/ask); stub the client.
+vi.mock('@/lib/apiClient', () => ({
+  apiClient: {
+    post: vi
+      .fn()
+      .mockResolvedValue({ answer: 'a', citedSection: 's', note: 'n' }),
+  },
+}))
+
+import { filterTrials, api } from './mockApi'
+import { apiClient } from '@/lib/apiClient'
+import { MOCK_TRIALS } from './data'
 
 describe('filterTrials', () => {
   it('returns everything with no query and "all"', () => {
@@ -28,17 +36,16 @@ describe('filterTrials', () => {
   })
 })
 
-describe('api AI failure handling (still-mocked features)', () => {
-  // selfCheck and enhancePost now call the real backend (/ai/*); the remaining
-  // AI features stay mocked here and keep the FAILTEST escape hatch.
-  it('throws when a mocked AI input contains the fail token', async () => {
-    await expect(
-      api.askTrial(t2d.id, `What about diet ${FAIL_TOKEN}?`)
-    ).rejects.toThrow()
-  })
-
-  it('answers off-topic questions without guessing', async () => {
-    const a = await api.askTrial(t2d.id, 'What is the weather like?')
-    expect(a.answer.toLowerCase()).toContain('protocol')
+describe('askTrial (grounded Q&A → real backend)', () => {
+  // The grounded "Ask about this trial" feature is no longer mocked here: it
+  // posts the trial id + question to the backend RAG endpoint, which grounds
+  // the answer in that trial's own text.
+  it('delegates to POST /ai/ask with the trial id and question', async () => {
+    const answer = await api.askTrial('t-001', 'can I join with asthma')
+    expect(apiClient.post).toHaveBeenCalledWith('/ai/ask', {
+      trial_id: 't-001',
+      question: 'can I join with asthma',
+    })
+    expect(answer).toEqual({ answer: 'a', citedSection: 's', note: 'n' })
   })
 })

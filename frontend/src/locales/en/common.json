@@ -1,0 +1,80 @@
+{
+  "common": {
+    "appName": "ClinicalMatch",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "close": "Close",
+    "back": "Back",
+    "goBack": "Go back",
+    "next": "Next",
+    "previous": "Previous",
+    "submit": "Submit",
+    "confirm": "Confirm",
+    "retry": "Try again",
+    "remove": "Remove",
+    "add": "Add",
+    "search": "Search",
+    "loading": "Loading…",
+    "saving": "Saving…",
+    "send": "Send",
+    "sending": "Sending…",
+    "share": "Share",
+    "copy": "Copy",
+    "copied": "Copied",
+    "yes": "Yes",
+    "no": "No",
+    "ok": "OK",
+    "done": "Done",
+    "dismiss": "Dismiss",
+    "viewAll": "View all",
+    "showMore": "Show more",
+    "showLess": "Show less",
+    "join": "Join",
+    "leave": "Leave",
+    "joined": "Joined",
+    "more": "More",
+    "optional": "Optional",
+    "required": "Required",
+    "unavailableOffline": "Unavailable offline."
+  },
+  "nav": {
+    "home": "Home",
+    "trials": "Trials",
+    "support": "Support",
+    "assistant": "AI Assistant",
+    "profile": "Profile",
+    "admin": "Admin",
+    "primary": "Primary"
+  },
+  "time": {
+    "justNow": "just now",
+    "minutesAgo": "{{count}} min ago",
+    "hoursAgo": "{{count}}h ago",
+    "daysAgo_one": "{{count}} day ago",
+    "daysAgo_other": "{{count}} days ago"
+  },
+  "offline": {
+    "banner": "You're offline. Some features are unavailable."
+  },
+  "errors": {
+    "genericTitle": "Something went wrong",
+    "generic": "We couldn't load this. Please try again.",
+    "retry": "Try again"
+  },
+  "language": {
+    "label": "Language",
+    "select": "Select language",
+    "english": "English"
+  },
+  "toast": {
+    "removedFromSaved": "Removed from saved",
+    "savedToProfile": "Saved to your profile",
+    "savedUpdateFailed": "Couldn’t update saved trials",
+    "leftCommunity": "Left {{name}}",
+    "joinedCommunity": "Joined {{name}}",
+    "communityFallbackName": "the community",
+    "communitiesUpdateFailed": "Couldn’t update your communities"
+  }
+}

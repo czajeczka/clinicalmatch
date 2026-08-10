@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Header } from '@/layout/Header'
 import { Card } from '@/components/Card'
@@ -26,6 +27,7 @@ const inlineBtn =
 export function Thread() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { isOwn, isAdmin, toast } = useApp()
 
   const {
@@ -57,7 +59,7 @@ export function Thread() {
   if (loading) {
     return (
       <div>
-        <Header title="Discussion" back display={false} />
+        <Header title={t('thread.title')} back display={false} />
         <div className="p-4">
           <SkeletonList count={3} />
         </div>
@@ -68,10 +70,10 @@ export function Thread() {
   if (error) {
     return (
       <div>
-        <Header title="Discussion" back display={false} />
+        <Header title={t('thread.title')} back display={false} />
         <div className="p-4">
           <ErrorRetry
-            message="Couldn’t load this discussion."
+            message={t('thread.loadError')}
             onRetry={reloadDiscussion}
           />
         </div>
@@ -82,11 +84,11 @@ export function Thread() {
   if (!discussion) {
     return (
       <div>
-        <Header title="Discussion" back display={false} />
+        <Header title={t('thread.title')} back display={false} />
         <EmptyState
-          title="Discussion not found"
-          body="It may have been deleted."
-          actionLabel="Back"
+          title={t('thread.notFound.title')}
+          body={t('thread.notFound.body')}
+          actionLabel={t('common.back')}
           onAction={() => navigate(-1)}
         />
       </div>
@@ -107,9 +109,9 @@ export function Thread() {
       .then(() => {
         setReply('')
         reloadReplies()
-        toast('Reply posted', 'success')
+        toast(t('thread.toasts.replyPosted'), 'success')
       })
-      .catch(() => toast('Couldn’t post your reply.', 'error'))
+      .catch(() => toast(t('thread.toasts.replyPostFailed'), 'error'))
       .finally(() => setSending(false))
   }
 
@@ -124,16 +126,16 @@ export function Thread() {
       .then(() => {
         setEditing(false)
         reloadDiscussion()
-        toast('Post updated', 'success')
+        toast(t('thread.toasts.postUpdated'), 'success')
       })
-      .catch(() => toast('Couldn’t update the post.', 'error'))
+      .catch(() => toast(t('thread.toasts.postUpdateFailed'), 'error'))
       .finally(() => setSavingEdit(false))
   }
 
   return (
     <div>
       <Header
-        title="Discussion"
+        title={t('thread.title')}
         back
         display={false}
         heading={!discussion.title}
@@ -145,12 +147,12 @@ export function Thread() {
           {editing ? (
             <div className="space-y-3">
               <Input
-                label="Title"
+                label={t('thread.titleLabel')}
                 value={editTitle}
                 onChange={(e) => setEditTitle(e.target.value)}
               />
               <Textarea
-                label="Message"
+                label={t('thread.messageLabel')}
                 value={editContent}
                 onChange={(e) => setEditContent(e.target.value)}
               />
@@ -160,16 +162,16 @@ export function Thread() {
                   size="sm"
                   onClick={() => setEditing(false)}
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </Button>
                 <Button
                   size="sm"
                   disabled={!editContent.trim()}
                   loading={savingEdit}
-                  loadingLabel="Saving…"
+                  loadingLabel={t('common.saving')}
                   onClick={saveEdit}
                 >
-                  Save
+                  {t('common.save')}
                 </Button>
               </div>
             </div>
@@ -194,7 +196,7 @@ export function Thread() {
               <div className="text-text-muted mt-3 flex items-center justify-between font-mono text-xs">
                 <span>
                   {isAnonymous(discussion.id)
-                    ? 'Anonymous member'
+                    ? t('thread.anonymousMember')
                     : discussion.author_name}{' '}
                   · {timeAgo(discussion.created_at)}
                 </span>

@@ -116,6 +116,14 @@ export function queryTrials(
   }
 }
 
+/** Every trial in the catalogue (no pagination). Used by the AI matcher, which
+ *  ranks the whole set against a patient profile. Country arrays are omitted
+ *  (not needed for matching), same as `queryTrials`. */
+export function getAllTrials(db: DB = singleton): Trial[] {
+  const rows = db.prepare(`${SELECT} ORDER BY t.rowid`).all()
+  return rows.map((r) => rowToTrial(r as never))
+}
+
 function countriesFor(id: string, db: DB): string[] {
   return db
     .prepare(

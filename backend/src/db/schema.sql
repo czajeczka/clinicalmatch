@@ -182,8 +182,19 @@ CREATE TABLE IF NOT EXISTS trial_sync_meta (
   imported_at         TEXT NOT NULL
 );
 
--- TODO: RAG (later seminar) — a protocol_chunks/embeddings table lives here
--- when the RAG seminar arrives. Intentionally not created now.
+-- RAG "Ask about this trial": each row is one embedded piece of a trial's own
+-- text (its description, or a single inclusion/exclusion criterion). The
+-- embedding is stored as JSON (a number[]); the in-memory vector store loads
+-- these at startup so restarts don't re-embed. Chunks are owned by their trial
+-- (ON DELETE CASCADE) and never mixed across trials at query time.
+CREATE TABLE IF NOT EXISTS protocol_chunks (
+  id         TEXT PRIMARY KEY,
+  trial_id   TEXT NOT NULL REFERENCES trials(id) ON DELETE CASCADE,
+  section    TEXT NOT NULL,          -- e.g. 'Description', 'Inclusion criteria'
+  text       TEXT NOT NULL,
+  embedding  TEXT NOT NULL,          -- json: number[]
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 
 CREATE INDEX IF NOT EXISTS idx_trials_disease ON trials (disease);
 CREATE INDEX IF NOT EXISTS idx_trials_status ON trials (status);
@@ -201,6 +212,7 @@ CREATE INDEX IF NOT EXISTS idx_memberships_user ON group_memberships (user_id);
 CREATE INDEX IF NOT EXISTS idx_memberships_group ON group_memberships (group_id);
 CREATE INDEX IF NOT EXISTS idx_group_messages_group ON group_messages (group_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_invitations_invitee ON group_invitations (invitee_id, status);
+CREATE INDEX IF NOT EXISTS idx_protocol_chunks_trial ON protocol_chunks (trial_id);
 -- A user can hold at most one PENDING invite per group (accepted/declined don't collide).
 CREATE UNIQUE INDEX IF NOT EXISTS idx_invite_pending
   ON group_invitations (group_id, invitee_id) WHERE status = 'pending';

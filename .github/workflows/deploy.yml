@@ -1,0 +1,87 @@
+name: Deploy
+
+# Deploy is chained to a SUCCESSFUL CI run. Because it triggers on
+# `workflow_run` completion, it is impossible for it to run when CI failed:
+# the `if:` below requires conclusion == success AND the branch == main.
+#
+# Deploy strategy: SSH from the GitHub-hosted runner to the VPS, invoking a
+# locked-down, forced-command deploy script on the server. We deliberately do
+# NOT use a self-hosted runner — that would execute workflow code on the
+# production host (docker group ≈ root), so any malicious PR or compromised
+# action could take over the server. With SSH deploy, build/test stays in
+# ephemeral GitHub infra and the server only ever runs the vetted deploy.sh.
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Never let two production deploys overlap; queue them instead.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to VPS
+    runs-on: ubuntu-latest
+    # Only from main, and only when CI actually passed.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main'
+    # A GitHub "production" Environment makes each deploy auditable and lets you
+    # add required reviewers / wait timers in repo settings.
+    environment:
+      name: production
+      url: https://czajka.aibr.cz
+    steps:
+      # Check out the EXACT commit that CI tested and passed.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Configure SSH (key + pinned known_hosts, never echoed)
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+
+      # The deploy key on the server is pinned to a forced command
+      # (deploy/ssh-forced-command.sh), so the ONLY thing this SSH session can
+      # do is run the deploy for the SHA we pass as SSH_ORIGINAL_COMMAND.
+      # Secrets are auto-masked by Actions; we never print them.
+      - name: Deploy over SSH
+        run: |
+          echo "Deploying commit ${GIT_SHA} to ${SSH_HOST}"
+          ssh -i ~/.ssh/deploy_key \
+              -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=15 \
+              "${SSH_USER}@${SSH_HOST}" "${GIT_SHA}"
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          GIT_SHA: ${{ github.event.workflow_run.head_sha }}
+
+      # Independent, defensive post-deploy check from the runner's side (the
+      # server script also healthchecks and rolls back on its own). This makes
+      # a bad deploy show up red in the Actions log even if SSH returned 0.
+      - name: Post-deploy healthcheck
+        run: |
+          set -e
+          for i in $(seq 1 10); do
+            if curl -fsS --max-time 10 "https://czajka.aibr.cz/api/health" >/dev/null \
+               && curl -fsS --max-time 10 -o /dev/null "https://czajka.aibr.cz/"; then
+              echo "Healthcheck OK"; exit 0
+            fi
+            echo "Healthcheck attempt $i failed; retrying..."; sleep 6
+          done
+          echo "Post-deploy healthcheck FAILED"; exit 1

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Card } from './Card'
 import { Button } from './Button'
 import { Avatar } from './Avatar'
@@ -18,6 +19,7 @@ export function MemberCard({
   onRequest,
   requested,
 }: MemberCardProps) {
+  const { t } = useTranslation()
   const isRequested = requested || isBuddyRequested(member.id)
   return (
     <Card
@@ -55,7 +57,7 @@ export function MemberCard({
           onRequest(member)
         }}
       >
-        {isRequested ? 'Requested' : 'Add buddy'}
+        {isRequested ? t('memberCard.requested') : t('memberCard.addBuddy')}
       </Button>
     </Card>
   )

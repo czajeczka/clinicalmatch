@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
 import {
   REACTIONS,
@@ -66,12 +67,15 @@ export function ReactionBar({ postId, className }: ReactionBarProps) {
 
 /** Compact, non-interactive reaction glance for cards/feeds. */
 export function ReactionSummary({ postId }: { postId: string }) {
+  const { t } = useTranslation()
   const state = getReactionState(postId)
   const sum = total(state)
   const shown = REACTIONS.filter((r) => state.counts[r.kind] > 0).slice(0, 3)
   if (sum === 0) {
     return (
-      <span className="text-text-muted text-xs">Be the first to react</span>
+      <span className="text-text-muted text-xs">
+        {t('reactionBar.beFirst')}
+      </span>
     )
   }
   return (

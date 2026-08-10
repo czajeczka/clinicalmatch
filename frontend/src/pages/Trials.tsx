@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Header } from '@/layout/Header'
 import { Input, Select } from '@/components/Field'
@@ -19,10 +20,10 @@ interface Suggestion {
   label: string
 }
 const SUGGEST_LABELS: Record<SuggestKey, string> = {
-  disease: 'Disease',
-  country: 'Country',
-  city: 'City',
-  sponsor: 'Sponsor',
+  disease: 'trials.filters.disease',
+  country: 'trials.filters.country',
+  city: 'trials.filters.city',
+  sponsor: 'trials.filters.sponsor',
 }
 
 const PAGE_SIZE = 24
@@ -49,6 +50,7 @@ const EMPTY: Filters = {
 }
 
 export function Trials() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   // Initialise from URL query params so dashboard shortcuts / shared links can
@@ -108,7 +110,7 @@ export function Trials() {
 
   return (
     <div>
-      <Header title="Clinical Trials" />
+      <Header title={t('trials.title')} />
       <div className="space-y-3 px-4 pt-4">
         <SearchBox
           query={query}
@@ -126,56 +128,56 @@ export function Trials() {
         {/* Combinable filters (options from the live catalogue) */}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <FacetSelect
-            label="Disease"
+            label={t('trials.filters.disease')}
             value={filters.disease}
             options={facets?.diseases}
             onChange={(v) => setFilter('disease', v)}
           />
           <FacetSelect
-            label="Country"
+            label={t('trials.filters.country')}
             value={filters.country}
             options={facets?.countries}
             onChange={(v) => setFilter('country', v)}
           />
           <FacetSelect
-            label="City"
+            label={t('trials.filters.city')}
             value={filters.city}
             options={facets?.cities}
             onChange={(v) => setFilter('city', v)}
           />
           <FacetSelect
-            label="Phase"
+            label={t('trials.filters.phase')}
             value={filters.phase}
             options={facets?.phases}
             onChange={(v) => setFilter('phase', v)}
           />
           <FacetSelect
-            label="Status"
+            label={t('trials.filters.status')}
             value={filters.status}
             options={facets?.statuses}
             onChange={(v) => setFilter('status', v)}
           />
           <FacetSelect
-            label="Sponsor"
+            label={t('trials.filters.sponsor')}
             value={filters.sponsor}
             options={facets?.sponsors}
             onChange={(v) => setFilter('sponsor', v)}
           />
           <Select
-            label="Sex"
+            label={t('trials.filters.sex')}
             value={filters.sex}
             onChange={(e) => setFilter('sex', e.target.value)}
           >
-            <option value="">Any</option>
-            <option value="female">Female</option>
-            <option value="male">Male</option>
+            <option value="">{t('trials.anyOption')}</option>
+            <option value="female">{t('trials.sexFemale')}</option>
+            <option value="male">{t('trials.sexMale')}</option>
           </Select>
           <Input
-            label="Age"
+            label={t('trials.filters.age')}
             type="number"
             inputMode="numeric"
             min={0}
-            placeholder="Any"
+            placeholder={t('trials.anyOption')}
             value={filters.age}
             onChange={(e) => setFilter('age', e.target.value)}
           />
@@ -185,14 +187,14 @@ export function Trials() {
       <div className="px-4 py-4">
         {loading && <SkeletonList count={6} />}
         {!loading && error && (
-          <ErrorRetry message="Couldn’t load trials." onRetry={reload} />
+          <ErrorRetry message={t('trials.loadError')} onRetry={reload} />
         )}
         {!loading && !error && data && shown === 0 && (
           <EmptyState
             icon={<SearchIcon className="h-8 w-8" />}
-            title="No trials match your filters"
-            body="Try broadening your search or clearing some filters."
-            actionLabel={active ? 'Clear all filters' : undefined}
+            title={t('trials.empty.title')}
+            body={t('trials.empty.body')}
+            actionLabel={active ? t('trials.clearAllFilters') : undefined}
             onAction={active ? clearAll : undefined}
           />
         )}
@@ -200,15 +202,22 @@ export function Trials() {
           <>
             <div className="mb-3 flex items-center justify-between">
               <p className="text-text-muted text-sm" aria-live="polite">
-                {total.toLocaleString()} {total === 1 ? 'trial' : 'trials'}
-                {active ? ' found' : ''}
+                {active
+                  ? t('trials.resultsFound', {
+                      count: total,
+                      countStr: total.toLocaleString(),
+                    })
+                  : t('trials.results', {
+                      count: total,
+                      countStr: total.toLocaleString(),
+                    })}
               </p>
               {active && (
                 <button
                   onClick={clearAll}
                   className="text-primary rounded-sm text-sm underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
                 >
-                  Clear all
+                  {t('trials.clearAll')}
                 </button>
               )}
             </div>
@@ -229,10 +238,14 @@ export function Trials() {
                   disabled={offset === 0}
                   onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
                 >
-                  Previous
+                  {t('trials.previous')}
                 </Button>
                 <span className="text-text-muted font-mono text-xs">
-                  {offset + 1}–{offset + shown} of {total.toLocaleString()}
+                  {t('trials.pageRange', {
+                    from: offset + 1,
+                    to: offset + shown,
+                    total: total.toLocaleString(),
+                  })}
                 </span>
                 <Button
                   variant="secondary"
@@ -240,7 +253,7 @@ export function Trials() {
                   disabled={offset + PAGE_SIZE >= total}
                   onClick={() => setOffset((o) => o + PAGE_SIZE)}
                 >
-                  Next
+                  {t('trials.next')}
                 </Button>
               </div>
             )}

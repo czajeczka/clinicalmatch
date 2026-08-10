@@ -48,14 +48,34 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    image: clinicalmatch-backend
+    # Tag by Git SHA at deploy time (deploy.sh sets IMAGE_TAG); defaults to
+    # `latest` for a plain `docker compose up`.
+    image: clinicalmatch-backend:${IMAGE_TAG:-latest}
     restart: always
     # Backend configuration (PORT, CORS_ORIGIN, NODE_ENV, DB_PATH) from .env.
     env_file:
       - .env
+    # Release stamps derived from the Git SHA (for logs / future Sentry). Unknown
+    # env vars are ignored by the Zod config parser, so these are safe to pass.
+    environment:
+      - GIT_SHA=${GIT_SHA:-}
+      - SENTRY_RELEASE=${SENTRY_RELEASE:-}
     volumes:
       # Persist the SQLite database across restarts / rebuilds.
       - backend-data:/app/data
+    healthcheck:
+      # node:24 has global fetch; no curl needed in the slim image.
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     networks:
       - clinicalmatch
     # No host ports — reachable only via Traefik on the shared network.
@@ -81,10 +101,19 @@ services:
       args:
         # Baked into the bundle at build time; same-origin /api path.
         VITE_API_URL: ${VITE_API_URL}
-    image: clinicalmatch-frontend
+        # Release version baked in at build time (for logs / future Sentry).
+        VITE_APP_VERSION: ${GIT_SHA:-dev}
+    image: clinicalmatch-frontend:${IMAGE_TAG:-latest}
     restart: always
     depends_on:
       - backend
+    healthcheck:
+      # nginx:alpine ships wget.
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:80/']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - clinicalmatch
     # No host ports — reachable only via Traefik on the shared network.

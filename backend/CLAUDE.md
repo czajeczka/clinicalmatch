@@ -21,12 +21,21 @@ it; there is no login.
 - **Lint/format:** oxlint + Prettier.
 
 **AI/LLM features (seminar 6) — in progress.** They go through the shared LLM
-abstraction layer (`src/ai/llm.ts`) — see § AI / LLM layer. **Eligibility
-self-check** is built (`POST /ai/eligibility-check`); plain-language criteria,
-trial summary, and post enhancement follow (still mocked on the client).
+abstraction layer (`src/ai/llm.ts`) — see § AI / LLM layer. **Trial matching**
+(the primary feature — `POST /ai/find-matching-trials`), the single-trial
+**eligibility self-check** (`POST /ai/eligibility-check`), and **post
+enhancement** (`POST /ai/enhance-post`) are built; plain-language criteria and
+trial summary follow (still mocked on the client). **All three run on OpenAI**
+(`OPENAI_API_KEY`) — the single provider.
 
-**Deferred — do NOT implement yet** (each has its own later seminar): **RAG**,
-**MCP**, the **n8n** workflow, and the **autonomous agent**. Leave
+**RAG — "Ask about this trial" (built).** Grounded free-text Q&A about ONE
+trial, answered using only that trial's own text. Runs on OpenAI: local-ish
+in-memory vector index of `protocol_chunks` (embedded with
+`OPENAI_EMBEDDING_MODEL` via `llm.embed`), top-4 retrieval scoped to the trial,
+then a Structured-Outputs answer. See § RAG and `POST /ai/ask`.
+
+**Deferred — do NOT implement yet** (each has its own later seminar): **MCP**,
+the **n8n** workflow, and the **autonomous agent**. Leave
 `TODO: <topic> (seminar)` notes where a deferred feature would connect (e.g.
 `POST /notifications` is the future n8n log target). Ordinary integrations
 (email, etc.) are in scope.
@@ -94,9 +103,22 @@ and error-shape assertions). Tests run against an in-memory DB (see
 ## AI / LLM layer
 
 All AI smart features (seminar 6+) go through the shared abstraction in
-`src/ai/llm.ts` — **the only file allowed to import the OpenAI SDK**. Feature
-routes call the `llm` singleton (or a client from `createLlmClient`); they never
-touch the SDK. New modalities (e.g. embeddings for RAG) are added here.
+`src/ai/llm.ts` — **the only file allowed to import a provider SDK (OpenAI)**.
+It exposes one client implementing `LlmClient`:
+
+- **`llm`** (OpenAI, `createLlmClient`) — used by **every** AI feature: the
+  trial matcher, the eligibility self-check, post enhancement, and the RAG
+  Q&A. OpenAI Chat Completions with **Structured Outputs**
+  (`response_format: json_schema`, strict), Zod-validated, plus **`embed()`**
+  (OpenAI embeddings, `OPENAI_EMBEDDING_MODEL`) for the RAG index. `OPENAI_BASE_URL`
+  can point at any OpenAI-compatible endpoint (e.g. a local Ollama server) with
+  no code change.
+
+Feature routes call the `llm` singleton (or a client from `createLlmClient`);
+they never touch a provider SDK. Embeddings live here too (`llm.embed`), used by
+the RAG feature. **When `AI_DEBUG` is on, `llm` logs the selected provider, model,
+masked key, request payload sizes, the response status/usage, and the full
+provider error body** — so a failing call can be diagnosed from the logs.
 
 - **`completeJSON<T>({ system, user, schema, schemaName, temperature?,
 maxTokens? })`** — Chat Completions with **Structured Outputs**
@@ -112,14 +134,22 @@ maxTokens? })`** — Chat Completions with **Structured Outputs**
 - **Route helper** `src/lib/aiResponse.ts` → `sendAiError(res, err)`: maps
   `LlmError` to a calm **502** (`AI_UNAVAILABLE_MESSAGE`); rethrows anything else
   to the generic 500 handler. Input validation stays **400** via `validateBody`.
-- **Config** (`src/config.ts`, all optional with defaults): `OPENAI_API_KEY`
-  (blank = AI off), `OPENAI_BASE_URL` (`https://api.openai.com/v1`),
-  `OPENAI_MODEL` (`gpt-4o-mini`), `OPENAI_TEMPERATURE` (`0.2`),
-  `OPENAI_MAX_TOKENS` (`800`), `OPENAI_EMBEDDING_MODEL`
-  (`text-embedding-3-small`, for RAG).
-- **Testing:** unit-test the layer with an injected fake `fetchImpl`
+  It also **logs the underlying error server-side** (message + cause/status)
+  before responding, so a fallback is never silent: the client sees the calm
+  message, operators see the real reason (blank/invalid API key, provider
+  4xx/5xx, malformed output). Logging is suppressed under `NODE_ENV=test`.
+  **If an AI feature always returns the fallback, check the logs first — the
+  usual cause is a blank `OPENAI_API_KEY`.**
+- **Config** (`src/config.ts`, all optional with defaults): OpenAI —
+  `OPENAI_API_KEY` (blank = AI off), `OPENAI_BASE_URL`
+  (`https://api.openai.com/v1`), `OPENAI_MODEL` (`gpt-4o-mini`),
+  `OPENAI_TEMPERATURE` (`0.2`), `OPENAI_MAX_TOKENS` (`800`),
+  `OPENAI_EMBEDDING_MODEL` (`text-embedding-3-small`, for RAG). `AI_DEBUG`
+  (`false`) toggles verbose `[ai]` logging + returning the real error instead of
+  the calm fallback.
+- **Testing:** unit-test the client with an injected fake `fetchImpl`
   (`createLlmClient({ apiKey, fetchImpl })`) — no network; mock the whole layer
-  in route tests via `vi.mock('../ai/llm.js')`.
+  in route tests via `vi.mock('../ai/llm.js')` (export `llm`).
 
 ## Database schema
 
@@ -172,8 +202,14 @@ Tables (JSON-in-TEXT fields marked `[]`):
 
 Seeded IDs match the frontend (`t-001…`, `g-bc…`, `d-001…`, `r-001…`) so the
 frontend connects seamlessly. `npm run seed` is idempotent (clears + reinserts
-the seeded content tables; leaves user data alone). No `protocol_chunks` /
-embeddings table — that belongs to the deferred RAG seminar.
+the seeded content tables; leaves user data alone).
+
+- `protocol_chunks` (id, trial_id → trials ON DELETE CASCADE, section, text,
+  embedding[] as JSON, created_at) — the RAG index for "Ask about this trial".
+  One row per embeddable piece of a trial's own text (its description window(s)
+  + each inclusion/exclusion criterion). Embeddings are cached here so restarts
+  don't re-embed; the in-memory vector store loads them at startup. Indexed on
+  `trial_id`. Built/refreshed by `src/rag` (§ RAG), never returned by the trial API.
 
 Two more tables back the CTIS importer (below): **`sync_logs`** (one row per
 import run — mode/status/counts/message/timestamps) and **`trial_sync_meta`**
@@ -461,14 +497,73 @@ summary? }`; `content` required non-empty (400 otherwise); 404 if the group
   the OpenAI SDK directly; validates the model's JSON; and on a final AI failure
   returns **502** `{ error }` (the calm `AI_UNAVAILABLE_MESSAGE`) so the client
   degrades gracefully. Responses are informational only.
-  - `POST /ai/eligibility-check` — public (identity optional; result not
-    stored). Body `{ trial_id, age (1–129), gender, condition, treatment? }`;
-    400 on invalid input, 404 if the trial is unknown. Returns
-    `EligibilityResult` `{ verdict: 'likely'|'possibly'|'unlikely', headline,
-matches[], gaps[], note }` (Chat Completions, Structured Outputs).
+  - `POST /ai/find-matching-trials` — **the primary AI feature: a
+    recommendation engine.** Public (identity optional; not stored). Body
+    `{ age (1–129), gender, diagnosedCondition, currentTreatment? }` — **no trial
+    is chosen**; 400 on invalid input. Loads the whole catalogue
+    (`getAllTrials`, joinable trials prioritised, capped at `MAX_TRIALS`=50),
+    scores the patient against every trial's criteria on **OpenAI** in
+    **one request per batch of `BATCH_SIZE`=10 (never one call per trial),
+    batches run in parallel** (`Promise.allSettled` — a partial batch failure
+    still returns its matches; all-fail → calm 502). The route clamps each
+    probability to its verdict band, drops hallucinated ids, filters
+    `probability >= 30`, sorts desc, and returns the **top 5** as
+    `MatchingTrialsResult` `{ matches: TrialMatch[] }`, each `{ trialId, title
+(from DB), probability (0–100), verdict, headline, matches[], gaps[],
+explanation }`. Empty catalogue or no qualifying match → `{ matches: [] }`.
+  - `POST /ai/eligibility-check` — single-trial check (kept for deep-linked
+    "check this trial" flows). Public (identity optional; result not
+    stored). **Runs on OpenAI** (the `llm` client — Structured Outputs). Body
+    `{ trial_id, age (1–129),
+gender, condition, treatment? }`; 400 on invalid input, 404 if the trial is
+    unknown. Returns `EligibilityResult` `{ verdict:
+'likely'|'possibly'|'unlikely', headline, probability (0–100), matches[],
+gaps[], explanation, note }`. Rules encoded in the prompt: missing info →
+    `possibly` (never guess), a hard exclusion → `unlikely`, a clear match →
+    `likely`. The route **clamps `probability` into the verdict's band**
+    (likely 80–100 / possibly 40–79 / unlikely 0–39) so the UI never shows a
+    contradiction like "Likely · 30%".
   - `POST /ai/enhance-post` — `requireUser`. Body `{ message, title?,
 groupName }` (400 on empty message, 401 without identity). Polishes a
     community post: returns `PostEnhancement` `{ title, improvedContent, tags[],
 summary }` (grammar/readability, a title, a one-line summary and up to four
     tags from the fixed community set — capped in code since strict Structured
     Outputs rejects `maxItems`). Suggestion only; never stored.
+  - `POST /ai/ask` — **RAG-grounded "Ask about this trial"**. Public (identity
+    optional; not stored). Body `{ trial_id, question }` — `question` is trimmed
+    and must be non-empty (400 otherwise); 404 if the trial is unknown. Embeds
+    the question, retrieves the **top 4** `protocol_chunks` **for that trial only**
+    (never mixing trials), and has OpenAI answer grounded **solely** in those
+    excerpts. Returns `TrialAnswer` `{ answer, citedSection, note }`. The system
+    prompt forbids outside knowledge, medical advice, and eligibility rulings;
+    an uncovered topic (e.g. "asthma" when it isn't in the text) is stated as
+    not listed rather than guessed. `note` (the informational-only +
+    investigators-decide disclaimer) is set **server-side** so it's always
+    present. A trial with no indexed text answers safely without calling the
+    model; a final AI failure degrades to the calm 502 (real error logged).
+
+## RAG — "Ask about this trial" (`src/rag/`)
+
+Grounded Q&A over a single trial's own text. Layers (each independently
+testable):
+
+- **`chunk.ts`** — pure. `chunkTrial(trial)` → one chunk per inclusion/exclusion
+  criterion plus windowed description chunk(s). Per-criterion granularity lets
+  retrieval surface the exact criterion — or nothing, when a topic isn't present.
+- **`vectorStore.ts`** — in-memory `VectorStore` behind a small interface
+  (swap for pgvector/etc. later). `search(trialId, queryVector, k)` filters by
+  `trial_id` **first**, then ranks by `cosineSimilarity` — other trials' chunks
+  can never leak in. `cosineSimilarity` guards zero-norm vectors (no divide-by-0).
+- **`index.ts`** — the RAG service. `buildRagIndex()` runs at startup
+  (`src/index.ts`, non-test, background): embeds any not-yet-indexed trial via
+  `llm.embed`, persists to `protocol_chunks` (`db/protocolChunks.ts`), loads the
+  index into memory, and **logs the chunk count** (never silent). It **never
+  throws** — a blank `OPENAI_API_KEY` or a per-trial embed failure is logged and
+  the feature degrades to the calm fallback. `retrieve(trialId, question, k=4)`
+  embeds the question and returns the top-k chunks for that trial.
+
+**Needs `OPENAI_API_KEY`.** With it blank, the index isn't built and `/ai/ask`
+returns the calm 502 (the real reason is logged). Tests: `chunk.test.ts`,
+`vectorStore.test.ts` (cosine + trial scoping + top-k), `routes/ai.ask.test.ts`
+(grounded answer, empty→400, unknown→404, no-index→safe answer, AI-fail→502)
+— all mock `llm`/`retrieve`, so no network.

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router-dom'
 import { Header } from '@/layout/Header'
 import { Card, SectionTitle } from '@/components/Card'
@@ -36,6 +37,7 @@ type Tab = 'trials' | 'groups' | 'announcements' | 'sync'
  * independently enforces role='admin' — this UI is convenience, not security.
  */
 export function Admin() {
+  const { t } = useTranslation()
   const { isAdmin, user } = useApp()
   const [tab, setTab] = useState<Tab>('trials')
 
@@ -46,17 +48,17 @@ export function Admin() {
 
   return (
     <div>
-      <Header title="Admin Panel" />
+      <Header title={t('admin.title')} />
       <div className="px-4 pt-4">
         <SegmentedControl<Tab>
-          ariaLabel="Admin sections"
+          ariaLabel={t('admin.sectionsAriaLabel')}
           value={tab}
           onChange={setTab}
           segments={[
-            { value: 'trials', label: 'Trials' },
-            { value: 'groups', label: 'Groups' },
-            { value: 'announcements', label: 'News' },
-            { value: 'sync', label: 'Sync' },
+            { value: 'trials', label: t('admin.tabs.trials') },
+            { value: 'groups', label: t('admin.tabs.groups') },
+            { value: 'announcements', label: t('admin.tabs.news') },
+            { value: 'sync', label: t('admin.tabs.sync') },
           ]}
         />
       </div>
@@ -75,6 +77,7 @@ export function Admin() {
 // --------------------------------------------------------------------------
 
 function TrialsAdmin() {
+  const { t: tr } = useTranslation()
   const { toast } = useApp()
   const { data, loading, error, reload } = useAsync(() => api.getTrials(), [])
   const [editing, setEditing] = useState<Trial | 'new' | null>(null)
@@ -83,28 +86,31 @@ function TrialsAdmin() {
   async function remove(t: Trial) {
     try {
       await api.deleteTrial(t.id)
-      toast('Trial deleted', 'success')
+      toast(tr('admin.toast.trialDeleted'), 'success')
       reload()
     } catch {
-      toast('Couldn’t delete the trial.', 'error')
+      toast(tr('admin.toast.trialDeleteError'), 'error')
     }
   }
 
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
-        <SectionTitle>Clinical trials</SectionTitle>
+        <SectionTitle>{tr('admin.trials.title')}</SectionTitle>
         <Button size="sm" onClick={() => setEditing('new')}>
-          New trial
+          {tr('admin.trials.new')}
         </Button>
       </div>
 
       {loading && <SkeletonList count={3} />}
       {!loading && error && (
-        <ErrorRetry message="Couldn’t load trials." onRetry={reload} />
+        <ErrorRetry message={tr('admin.trials.loadError')} onRetry={reload} />
       )}
       {!loading && !error && data && data.length === 0 && (
-        <EmptyState title="No trials yet" body="Create the first one." />
+        <EmptyState
+          title={tr('admin.trials.emptyTitle')}
+          body={tr('admin.trials.emptyBody')}
+        />
       )}
       {!loading && !error && data && data.length > 0 && (
         <div className="flex flex-col gap-2">
@@ -118,13 +124,13 @@ function TrialsAdmin() {
                 className={`text-primary text-sm ${inlineBtn}`}
                 onClick={() => setEditing(t)}
               >
-                Edit
+                {tr('common.edit')}
               </button>
               <button
                 className={`text-danger text-sm ${inlineBtn}`}
                 onClick={() => setConfirm(t)}
               >
-                Delete
+                {tr('common.delete')}
               </button>
             </Card>
           ))}
@@ -143,9 +149,9 @@ function TrialsAdmin() {
       )}
       <ConfirmDialog
         open={confirm !== null}
-        title="Delete this trial?"
-        body="This removes it for everyone and can’t be undone."
-        confirmLabel="Delete"
+        title={tr('admin.confirm.deleteTrialTitle')}
+        body={tr('admin.confirm.deleteTrialBody')}
+        confirmLabel={tr('common.delete')}
         destructive
         onCancel={() => setConfirm(null)}
         onConfirm={() => {
@@ -173,6 +179,7 @@ function TrialForm({
   onClose: () => void
   onSaved: () => void
 }) {
+  const { t } = useTranslation()
   const { toast } = useApp()
   const [f, setF] = useState({
     title: trial?.title ?? '',
@@ -223,15 +230,15 @@ function TrialForm({
     try {
       if (trial) {
         await api.updateTrial(trial.id, body)
-        toast('Trial updated', 'success')
+        toast(t('admin.toast.trialUpdated'), 'success')
       } else {
         // centers are managed elsewhere; new trials start with none.
         await api.createTrial({ ...body, centers: [] })
-        toast('Trial created', 'success')
+        toast(t('admin.toast.trialCreated'), 'success')
       }
       onSaved()
     } catch {
-      toast('Couldn’t save the trial.', 'error')
+      toast(t('admin.toast.trialSaveError'), 'error')
       setSaving(false)
     }
   }
@@ -240,18 +247,18 @@ function TrialForm({
     <BottomSheet
       open
       onClose={onClose}
-      title={trial ? 'Edit trial' : 'New trial'}
+      title={trial ? t('admin.trials.editTitle') : t('admin.trials.new')}
     >
       <div className="space-y-3">
         <Input
-          label="Title"
+          label={t('admin.fields.title')}
           required
           value={f.title}
           onChange={(e) => set('title', e.target.value)}
         />
         <div className="grid grid-cols-2 gap-3">
           <Select
-            label="Disease"
+            label={t('admin.fields.disease')}
             value={f.disease}
             onChange={(e) => set('disease', e.target.value)}
           >
@@ -262,7 +269,7 @@ function TrialForm({
             ))}
           </Select>
           <Select
-            label="Status"
+            label={t('admin.fields.status')}
             value={f.status}
             onChange={(e) => set('status', e.target.value)}
           >
@@ -275,60 +282,60 @@ function TrialForm({
         </div>
         <div className="grid grid-cols-3 gap-3">
           <Input
-            label="Phase"
+            label={t('admin.fields.phase')}
             value={f.phase}
             onChange={(e) => set('phase', e.target.value)}
           />
           <Input
-            label="City"
+            label={t('admin.fields.city')}
             required
             value={f.city}
             onChange={(e) => set('city', e.target.value)}
           />
           <Input
-            label="Country"
+            label={t('admin.fields.country')}
             required
             value={f.country}
             onChange={(e) => set('country', e.target.value)}
           />
         </div>
         <Textarea
-          label="Short description"
+          label={t('admin.fields.shortDescription')}
           required
           value={f.short_description}
           onChange={(e) => set('short_description', e.target.value)}
         />
         <Textarea
-          label="Full description"
+          label={t('admin.fields.fullDescription')}
           required
           value={f.full_description}
           onChange={(e) => set('full_description', e.target.value)}
         />
         <Textarea
-          label="Inclusion criteria (one per line)"
+          label={t('admin.fields.inclusionCriteria')}
           value={f.inclusion}
           onChange={(e) => set('inclusion', e.target.value)}
         />
         <Textarea
-          label="Exclusion criteria (one per line)"
+          label={t('admin.fields.exclusionCriteria')}
           value={f.exclusion}
           onChange={(e) => set('exclusion', e.target.value)}
         />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Input
-            label="Contact name"
+            label={t('admin.fields.contactName')}
             required
             value={f.contact_name}
             onChange={(e) => set('contact_name', e.target.value)}
           />
           <Input
-            label="Contact email"
+            label={t('admin.fields.contactEmail')}
             required
             value={f.contact_email}
             onChange={(e) => set('contact_email', e.target.value)}
           />
           <Input
-            label="Contact phone"
+            label={t('admin.fields.contactPhone')}
             required
             value={f.contact_phone}
             onChange={(e) => set('contact_phone', e.target.value)}
@@ -336,10 +343,10 @@ function TrialForm({
         </div>
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button disabled={!valid} loading={saving} onClick={save}>
-            {trial ? 'Save changes' : 'Create trial'}
+            {trial ? t('admin.buttons.saveChanges') : t('admin.trials.create')}
           </Button>
         </div>
       </div>
@@ -352,6 +359,7 @@ function TrialForm({
 // --------------------------------------------------------------------------
 
 function GroupsAdmin() {
+  const { t } = useTranslation()
   const { toast } = useApp()
   const { data, loading, error, reload } = useAsync(() => api.getGroups(), [])
   const [editing, setEditing] = useState<SupportGroup | 'new' | null>(null)
@@ -360,25 +368,25 @@ function GroupsAdmin() {
   async function remove(g: SupportGroup) {
     try {
       await api.deleteGroup(g.id)
-      toast('Group deleted', 'success')
+      toast(t('admin.toast.groupDeleted'), 'success')
       reload()
     } catch {
-      toast('Couldn’t delete the group.', 'error')
+      toast(t('admin.toast.groupDeleteError'), 'error')
     }
   }
 
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
-        <SectionTitle>Support groups</SectionTitle>
+        <SectionTitle>{t('admin.groups.title')}</SectionTitle>
         <Button size="sm" onClick={() => setEditing('new')}>
-          New group
+          {t('admin.groups.new')}
         </Button>
       </div>
 
       {loading && <SkeletonList count={3} />}
       {!loading && error && (
-        <ErrorRetry message="Couldn’t load groups." onRetry={reload} />
+        <ErrorRetry message={t('admin.groups.loadError')} onRetry={reload} />
       )}
       {!loading && !error && data && (
         <div className="flex flex-col gap-2">
@@ -396,13 +404,13 @@ function GroupsAdmin() {
                 className={`text-primary text-sm ${inlineBtn}`}
                 onClick={() => setEditing(g)}
               >
-                Edit
+                {t('common.edit')}
               </button>
               <button
                 className={`text-danger text-sm ${inlineBtn}`}
                 onClick={() => setConfirm(g)}
               >
-                Delete
+                {t('common.delete')}
               </button>
             </Card>
           ))}
@@ -421,9 +429,9 @@ function GroupsAdmin() {
       )}
       <ConfirmDialog
         open={confirm !== null}
-        title="Delete this group?"
-        body="Its discussions and replies are removed too. This can’t be undone."
-        confirmLabel="Delete"
+        title={t('admin.confirm.deleteGroupTitle')}
+        body={t('admin.confirm.deleteGroupBody')}
+        confirmLabel={t('common.delete')}
         destructive
         onCancel={() => setConfirm(null)}
         onConfirm={() => {
@@ -444,6 +452,7 @@ function GroupForm({
   onClose: () => void
   onSaved: () => void
 }) {
+  const { t } = useTranslation()
   const { toast } = useApp()
   const [name, setName] = useState(group?.name ?? '')
   const [disease, setDisease] = useState<Disease>(group?.disease ?? DISEASES[0])
@@ -466,14 +475,14 @@ function GroupForm({
     try {
       if (group) {
         await api.updateGroup(group.id, body)
-        toast('Group updated', 'success')
+        toast(t('admin.toast.groupUpdated'), 'success')
       } else {
         await api.createGroup(body)
-        toast('Group created', 'success')
+        toast(t('admin.toast.groupCreated'), 'success')
       }
       onSaved()
     } catch {
-      toast('Couldn’t save the group.', 'error')
+      toast(t('admin.toast.groupSaveError'), 'error')
       setSaving(false)
     }
   }
@@ -482,17 +491,17 @@ function GroupForm({
     <BottomSheet
       open
       onClose={onClose}
-      title={group ? 'Edit group' : 'New group'}
+      title={group ? t('admin.groups.editTitle') : t('admin.groups.new')}
     >
       <div className="space-y-3">
         <Input
-          label="Name"
+          label={t('admin.fields.name')}
           required
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
         <Select
-          label="Disease"
+          label={t('admin.fields.disease')}
           value={disease}
           onChange={(e) => {
             const d = e.target.value as Disease
@@ -507,22 +516,22 @@ function GroupForm({
           ))}
         </Select>
         <Textarea
-          label="Description"
+          label={t('admin.fields.description')}
           required
           value={description}
           onChange={(e) => setDescription(e.target.value)}
         />
         <Input
-          label="Accent colour (hex)"
+          label={t('admin.fields.accentColour')}
           value={color}
           onChange={(e) => setColor(e.target.value)}
         />
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button disabled={!valid} loading={saving} onClick={save}>
-            {group ? 'Save changes' : 'Create group'}
+            {group ? t('admin.buttons.saveChanges') : t('admin.groups.create')}
           </Button>
         </div>
       </div>
@@ -535,6 +544,7 @@ function GroupForm({
 // --------------------------------------------------------------------------
 
 function AnnouncementsAdmin() {
+  const { t } = useTranslation()
   const { toast } = useApp()
   const { data, loading, error, reload } = useAsync(
     () => api.getNotifications(),
@@ -558,10 +568,10 @@ function AnnouncementsAdmin() {
       setTitle('')
       setBody('')
       setTrialId('')
-      toast('Announcement posted', 'success')
+      toast(t('admin.toast.announcementPosted'), 'success')
       reload()
     } catch {
-      toast('Couldn’t post the announcement.', 'error')
+      toast(t('admin.toast.announcementPostError'), 'error')
     } finally {
       setSaving(false)
     }
@@ -570,32 +580,32 @@ function AnnouncementsAdmin() {
   async function remove(n: AppNotification) {
     try {
       await api.deleteNotification(n.id)
-      toast('Announcement deleted', 'success')
+      toast(t('admin.toast.announcementDeleted'), 'success')
       reload()
     } catch {
-      toast('Couldn’t delete the announcement.', 'error')
+      toast(t('admin.toast.announcementDeleteError'), 'error')
     }
   }
 
   return (
     <div className="space-y-5">
       <Card className="space-y-3">
-        <SectionTitle>New announcement</SectionTitle>
+        <SectionTitle>{t('admin.announcements.newTitle')}</SectionTitle>
         <Input
-          label="Title"
+          label={t('admin.fields.title')}
           required
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
         <Textarea
-          label="Message"
+          label={t('admin.fields.message')}
           required
           value={body}
           onChange={(e) => setBody(e.target.value)}
         />
         <Input
-          label="Linked trial id (optional)"
-          placeholder="e.g. t-001"
+          label={t('admin.fields.linkedTrialId')}
+          placeholder={t('admin.announcements.trialIdPlaceholder')}
           value={trialId}
           onChange={(e) => setTrialId(e.target.value)}
         />
@@ -605,19 +615,24 @@ function AnnouncementsAdmin() {
             loading={saving}
             onClick={create}
           >
-            Post announcement
+            {t('admin.announcements.post')}
           </Button>
         </div>
       </Card>
 
       <section>
-        <SectionTitle>Existing</SectionTitle>
+        <SectionTitle>{t('admin.announcements.existing')}</SectionTitle>
         {loading && <SkeletonList count={2} />}
         {!loading && error && (
-          <ErrorRetry message="Couldn’t load announcements." onRetry={reload} />
+          <ErrorRetry
+            message={t('admin.announcements.loadError')}
+            onRetry={reload}
+          />
         )}
         {!loading && !error && data && data.length === 0 && (
-          <p className="text-text-muted text-sm">No announcements yet.</p>
+          <p className="text-text-muted text-sm">
+            {t('admin.announcements.empty')}
+          </p>
         )}
         {!loading && !error && data && data.length > 0 && (
           <div className="flex flex-col gap-2">
@@ -631,7 +646,7 @@ function AnnouncementsAdmin() {
                   className={`text-danger shrink-0 text-sm ${inlineBtn}`}
                   onClick={() => setConfirm(n)}
                 >
-                  Delete
+                  {t('common.delete')}
                 </button>
               </Card>
             ))}
@@ -641,8 +656,8 @@ function AnnouncementsAdmin() {
 
       <ConfirmDialog
         open={confirm !== null}
-        title="Delete this announcement?"
-        confirmLabel="Delete"
+        title={t('admin.confirm.deleteAnnouncementTitle')}
+        confirmLabel={t('common.delete')}
         destructive
         onCancel={() => setConfirm(null)}
         onConfirm={() => {
@@ -659,6 +674,7 @@ function AnnouncementsAdmin() {
 // --------------------------------------------------------------------------
 
 function SyncAdmin() {
+  const { t } = useTranslation()
   const { toast } = useApp()
   const { data, loading, error, reload } = useAsync(
     () => api.getSyncStatus(),

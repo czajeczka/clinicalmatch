@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { Discussion } from '@/types'
 import { Card } from './Card'
 import { Tag } from './Badge'
@@ -9,6 +10,7 @@ interface DiscussionCardProps {
 }
 
 export function DiscussionCard({ discussion, onOpen }: DiscussionCardProps) {
+  const { t } = useTranslation()
   const title =
     discussion.title || discussion.content.split('\n')[0].slice(0, 80)
   return (
@@ -36,8 +38,7 @@ export function DiscussionCard({ discussion, onOpen }: DiscussionCardProps) {
         <span>{timeAgo(discussion.created_at)}</span>
         <span aria-hidden>·</span>
         <span>
-          {discussion.reply_count}{' '}
-          {discussion.reply_count === 1 ? 'reply' : 'replies'}
+          {t('board.replyCount', { count: discussion.reply_count })}
         </span>
       </div>
     </Card>

@@ -31,8 +31,13 @@ Two-app monorepo:
 seminar; building now just means redoing it):
 - **AI / LLM smart features** (eligibility self-check, plain-language criteria,
   trial summary, discussion-post enhancement) → **seminar 6**.
-- **RAG** (grounded "Ask about this trial"), **MCP server**, **n8n workflow**,
-  **autonomous agent** → their own later seminars.
+- **MCP server**, **n8n workflow**, **autonomous agent** → their own later
+  seminars.
+
+**RAG — grounded "Ask about this trial" is BUILT** (on OpenAI, per an explicit
+request rather than the original seminar order): backend `POST /ai/ask` +
+`src/rag/` in-memory vector index over `protocol_chunks`; the frontend
+`askTrial` calls it. See `backend/CLAUDE.md` § RAG.
 
 Where a deferred feature surfaces in the UI, keep its placeholder/mock and a
 `TODO: <topic> (its seminar)` note — e.g. `TODO: LLM API (seminar 6)`,
@@ -228,13 +233,21 @@ Done vs. deferred as of the current chunks (12/12):
   shows an Admin Panel + moderation controls only when `isAdmin`. No login —
   role is keyed off the existing `x-user-id` identity.
 
+- **RAG — grounded "Ask about this trial"** — a free-text question about one
+  trial, answered using ONLY that trial's own text (description + inclusion/
+  exclusion criteria). Backend `POST /ai/ask` + `src/rag/` (chunk → embed via
+  `llm.embed` → in-memory cosine vector store over `protocol_chunks`, top-4
+  retrieval scoped to the trial), answered by OpenAI with the disclaimer set
+  server-side. Frontend `askTrial` calls it. **Needs `OPENAI_API_KEY`**; blank →
+  calm fallback (real error logged, never silent).
+
 **Deferred (each has its own later seminar — intentionally not built):**
-- **LLM smart features** (self-check, plain-language criteria, trial summary,
-  post enhancement) → seminar 6. Currently mocked on the client with
-  `TODO: LLM API (seminar 6)`, keeping the informational-only framing.
-- **RAG** ("Ask about this trial"), **MCP server**, **n8n email workflow**,
-  **autonomous agent** → their own seminars. Marked with `TODO: … (seminar)`
-  where they touch the app (e.g. `backend/src/app.ts`, `POST /notifications`).
+- **LLM smart features** (plain-language criteria, trial summary) → seminar 6.
+  Currently mocked on the client with `TODO: LLM API (seminar 6)`, keeping the
+  informational-only framing.
+- **MCP server**, **n8n email workflow**, **autonomous agent** → their own
+  seminars. Marked with `TODO: … (seminar)` where they touch the app (e.g.
+  `backend/src/app.ts`, `POST /notifications`).
 
 ## Definition of done
 A change is done when:

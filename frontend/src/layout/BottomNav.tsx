@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
 import {
   HomeIcon,
@@ -13,20 +14,20 @@ import type { ComponentType, SVGProps } from 'react'
 
 interface Tab {
   to: string
-  label: string
+  labelKey: string
   Icon: ComponentType<SVGProps<SVGSVGElement>>
   end?: boolean
 }
 
 const TABS: Tab[] = [
-  { to: '/', label: 'Home', Icon: HomeIcon, end: true },
-  { to: '/trials', label: 'Trials', Icon: SearchIcon },
-  { to: '/support', label: 'Support', Icon: UsersIcon },
-  { to: '/assistant', label: 'AI Assistant', Icon: SparkIcon },
-  { to: '/profile', label: 'Profile', Icon: UserIcon },
+  { to: '/', labelKey: 'nav.home', Icon: HomeIcon, end: true },
+  { to: '/trials', labelKey: 'nav.trials', Icon: SearchIcon },
+  { to: '/support', labelKey: 'nav.support', Icon: UsersIcon },
+  { to: '/assistant', labelKey: 'nav.assistant', Icon: SparkIcon },
+  { to: '/profile', labelKey: 'nav.profile', Icon: UserIcon },
 ]
 
-const ADMIN_TAB: Tab = { to: '/admin', label: 'Admin', Icon: ShieldIcon }
+const ADMIN_TAB: Tab = { to: '/admin', labelKey: 'nav.admin', Icon: ShieldIcon }
 
 /**
  * Primary five-tab navigation. A bottom bar on mobile; becomes a left rail on
@@ -35,10 +36,11 @@ const ADMIN_TAB: Tab = { to: '/admin', label: 'Admin', Icon: ShieldIcon }
  */
 export function BottomNav() {
   const { isAdmin } = useApp()
+  const { t } = useTranslation()
   const tabs = isAdmin ? [...TABS, ADMIN_TAB] : TABS
   return (
     <nav
-      aria-label="Primary"
+      aria-label={t('nav.primary')}
       className={cn(
         'border-border bg-surface/95 z-30 border-t backdrop-blur-md',
         // mobile: fixed bottom bar
@@ -48,7 +50,7 @@ export function BottomNav() {
       )}
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
-      {tabs.map(({ to, label, Icon, end }) => (
+      {tabs.map(({ to, labelKey, Icon, end }) => (
         <NavLink
           key={to}
           to={to}
@@ -63,7 +65,7 @@ export function BottomNav() {
           }
         >
           <Icon className="h-6 w-6" />
-          <span>{label}</span>
+          <span>{t(labelKey)}</span>
         </NavLink>
       ))}
     </nav>

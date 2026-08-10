@@ -28,10 +28,22 @@ const CONFIG: Record<
 
 /**
  * Three-stop confidence meter. The text label is the source of truth; colour
- * is a secondary cue (accessibility — see assignment § Accessibility).
+ * is a secondary cue (accessibility — see assignment § Accessibility). When a
+ * `probability` (0–100) is given it drives the fill and is shown as a percent;
+ * otherwise the verdict's nominal fill is used.
  */
-export function ConfidenceMeter({ verdict }: { verdict: Verdict }) {
+export function ConfidenceMeter({
+  verdict,
+  probability,
+}: {
+  verdict: Verdict
+  probability?: number
+}) {
   const c = CONFIG[verdict]
+  const fill =
+    typeof probability === 'number'
+      ? Math.min(100, Math.max(0, Math.round(probability)))
+      : c.fill
   return (
     <div>
       <div className="mb-2 flex items-baseline justify-between">
@@ -41,8 +53,16 @@ export function ConfidenceMeter({ verdict }: { verdict: Verdict }) {
         >
           {c.label}
         </span>
-        <span className="text-text-muted font-mono text-xs uppercase">
-          Estimate
+        <span className="flex items-baseline gap-1.5">
+          <span
+            className="font-mono text-lg font-semibold"
+            style={{ color: c.color }}
+          >
+            {fill}%
+          </span>
+          <span className="text-text-muted font-mono text-xs uppercase">
+            confidence
+          </span>
         </span>
       </div>
       <div
@@ -50,13 +70,13 @@ export function ConfidenceMeter({ verdict }: { verdict: Verdict }) {
         role="meter"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={c.fill}
-        aria-valuetext={c.label}
+        aria-valuenow={fill}
+        aria-valuetext={`${c.label}, ${fill}% confidence`}
         aria-label="Eligibility estimate"
       >
         <div
           className={cn('h-full rounded-full transition-all')}
-          style={{ width: `${c.fill}%`, backgroundColor: c.color }}
+          style={{ width: `${fill}%`, backgroundColor: c.color }}
         />
       </div>
       <p className="text-text-muted mt-2 text-sm">{c.description}</p>

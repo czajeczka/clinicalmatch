@@ -62,9 +62,12 @@ const schema = z.object({
     emptyToUndefined,
     z.coerce.number().int().positive().default(24)
   ),
-  // OpenAI / LLM provider — powers the AI smart features through the shared
+  // OpenAI / LLM provider — powers ALL AI smart features (trial matching, the
+  // eligibility self-check, and post enhancement) through the shared
   // abstraction layer (src/ai/llm.ts). When OPENAI_API_KEY is blank the AI
   // endpoints return a calm fallback instead of crashing (see llm.ts).
+  // OPENAI_BASE_URL lets you point at an OpenAI-compatible endpoint (e.g. a
+  // local Ollama server) without code changes.
   OPENAI_API_KEY: z.preprocess(emptyToUndefined, z.string().default('')),
   OPENAI_BASE_URL: z.preprocess(
     emptyToUndefined,
@@ -86,6 +89,17 @@ const schema = z.object({
     emptyToUndefined,
     z.string().default('text-embedding-3-small')
   ),
+  // Debug switch for the AI routes. When true, they log verbose `[ai]`
+  // diagnostics (request body, OpenAI payload/response, validation issues) AND
+  // return the real error to the client instead of the calm fallback. Turn ON
+  // to debug, OFF in normal production. Accepts true/false/1/0; anything else
+  // (or blank) falls back to false — a typo never crashes startup.
+  AI_DEBUG: z
+    .preprocess(
+      (v) => (typeof v === 'string' ? v.toLowerCase() : v),
+      z.enum(['true', 'false', '1', '0']).catch('false')
+    )
+    .transform((v) => v === 'true' || v === '1'),
 })
 
 export type Config = z.infer<typeof schema>

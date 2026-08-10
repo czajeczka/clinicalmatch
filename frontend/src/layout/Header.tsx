@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { IconButton } from '@/components/IconButton'
 import { BackIcon } from '@/components/icons'
 
@@ -26,13 +27,14 @@ export function Header({
   heading = true,
 }: HeaderProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const titleClass =
     (display ? 'font-display ' : '') +
     'text-text flex-1 truncate px-2 text-xl font-semibold'
   return (
     <header className="bg-bg/85 border-border sticky top-0 z-30 flex min-h-14 items-center gap-1 border-b px-2 backdrop-blur-md">
       {back && (
-        <IconButton label="Go back" onClick={() => navigate(-1)}>
+        <IconButton label={t('common.goBack')} onClick={() => navigate(-1)}>
           <BackIcon className="h-5 w-5" />
         </IconButton>
       )}

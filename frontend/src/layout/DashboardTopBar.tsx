@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { Popover } from '@/components/Popover'
+import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { cn } from '@/lib/cn'
 import { timeAgo } from '@/lib/format'
 import { useTheme, type Theme } from '@/hooks/useTheme'
@@ -37,11 +39,12 @@ export function DashboardTopBar({
   onNotificationsChange,
 }: DashboardTopBarProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { user, isAdmin } = useApp()
   const [query, setQuery] = useState('')
 
   const unread = notifications.filter((n) => !n.read).length
-  const name = user?.display_name ?? 'You'
+  const name = user?.display_name ?? t('dashboard.account.you')
   const initials = getInitials(name)
 
   function submitSearch(e: FormEvent) {
@@ -68,19 +71,19 @@ export function DashboardTopBar({
         <button
           type="button"
           onClick={() => navigate('/')}
-          aria-label="ClinicalMatch home"
+          aria-label={t('dashboard.topBar.brandHome')}
           className="flex shrink-0 items-center gap-2 rounded-[var(--radius-control)] py-1 pr-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
         >
           <LogoMark className="h-7 w-7" />
           <span className="font-display text-text hidden text-lg font-semibold sm:inline">
-            ClinicalMatch
+            {t('common.appName')}
           </span>
         </button>
 
         {/* Global search */}
         <form role="search" onSubmit={submitSearch} className="min-w-0 flex-1">
           <label className="sr-only" htmlFor="global-search">
-            Search trials, conditions, cities
+            {t('dashboard.topBar.searchLabel')}
           </label>
           <div className="group border-border bg-surface focus-within:border-primary/50 focus-within:ring-primary/15 relative flex items-center rounded-full border shadow-[var(--shadow-card)] transition-colors focus-within:ring-2">
             <SearchIcon className="text-text-muted pointer-events-none absolute left-3.5 h-[18px] w-[18px]" />
@@ -89,7 +92,7 @@ export function DashboardTopBar({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search trials, conditions, cities…"
+              placeholder={t('dashboard.topBar.searchPlaceholder')}
               enterKeyHint="search"
               className="text-text placeholder:text-text-muted h-11 w-full min-w-0 rounded-full bg-transparent pr-4 pl-11 text-sm outline-none"
             />
@@ -99,7 +102,9 @@ export function DashboardTopBar({
         {/* Notifications */}
         <Popover
           label={
-            unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'
+            unread > 0
+              ? t('dashboard.notifications.labelUnread', { count: unread })
+              : t('dashboard.notifications.title')
           }
           align="right"
           triggerClassName="h-11 w-11 text-text shrink-0"
@@ -122,17 +127,17 @@ export function DashboardTopBar({
             <div>
               <div className="border-border flex items-center justify-between border-b px-4 py-3">
                 <h2 className="font-display text-text text-sm font-semibold">
-                  Notifications
+                  {t('dashboard.notifications.title')}
                 </h2>
                 {unread > 0 && (
                   <span className="bg-accent/12 text-accent rounded-full px-2 py-0.5 font-mono text-xs font-medium">
-                    {unread} new
+                    {t('dashboard.notifications.newCount', { count: unread })}
                   </span>
                 )}
               </div>
               {notifications.length === 0 ? (
                 <p className="text-text-muted px-4 py-8 text-center text-sm">
-                  You’re all caught up.
+                  {t('dashboard.notifications.allCaughtUp')}
                 </p>
               ) : (
                 <ul className="max-h-[22rem] overflow-y-auto">
@@ -172,7 +177,7 @@ export function DashboardTopBar({
 
         {/* Account */}
         <Popover
-          label="Your account"
+          label={t('dashboard.account.label')}
           align="right"
           triggerClassName="h-11 gap-1.5 pl-1 pr-2 shrink-0"
           panelClassName="w-64"
@@ -195,13 +200,13 @@ export function DashboardTopBar({
                   {name}
                 </p>
                 <p className="text-text-muted truncate text-xs">
-                  {user?.email ?? 'On this device'}
+                  {user?.email ?? t('dashboard.account.onThisDevice')}
                 </p>
               </div>
               <div className="p-1.5">
                 <MenuItem
                   icon={<UserIcon className="h-[18px] w-[18px]" />}
-                  label="Profile"
+                  label={t('nav.profile')}
                   onClick={() => {
                     close()
                     navigate('/profile')
@@ -209,7 +214,7 @@ export function DashboardTopBar({
                 />
                 <MenuItem
                   icon={<HeartIcon className="h-[18px] w-[18px]" />}
-                  label="Saved trials"
+                  label={t('home.savedTrials')}
                   onClick={() => {
                     close()
                     navigate('/profile')
@@ -218,7 +223,7 @@ export function DashboardTopBar({
                 {isAdmin && (
                   <MenuItem
                     icon={<ShieldIcon className="h-[18px] w-[18px]" />}
-                    label="Admin panel"
+                    label={t('dashboard.account.adminPanel')}
                     onClick={() => {
                       close()
                       navigate('/admin')
@@ -228,6 +233,7 @@ export function DashboardTopBar({
               </div>
               <div className="border-border border-t px-3 py-3">
                 <ThemeToggle />
+                <LanguageSwitcher className="mt-3 block px-1" />
               </div>
             </div>
           )}

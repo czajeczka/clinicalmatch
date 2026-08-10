@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/Button'
 import {
   LogoMark,
@@ -17,9 +18,12 @@ import type { CSSProperties, ReactNode } from 'react'
  */
 export function Landing() {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { user } = useApp()
   const primaryHref = user ? '/' : '/onboarding'
-  const primaryLabel = user ? 'Open ClinicalMatch' : 'Get started — it’s free'
+  const primaryLabel = user
+    ? t('landing.openClinicalMatch')
+    : t('landing.getStartedFree')
 
   return (
     <div className="text-text min-h-full">
@@ -36,7 +40,7 @@ export function Landing() {
           <div className="flex items-center gap-2">
             <LogoMark className="text-primary h-7 w-7" />
             <span className="font-display text-text text-lg font-semibold">
-              ClinicalMatch
+              {t('common.appName')}
             </span>
           </div>
           <Button
@@ -44,7 +48,7 @@ export function Landing() {
             variant="ghost"
             onClick={() => navigate(primaryHref)}
           >
-            {user ? 'Open app' : 'Get started'}
+            {user ? t('landing.openApp') : t('landing.getStarted')}
           </Button>
         </nav>
 
@@ -54,24 +58,22 @@ export function Landing() {
             style={{ '--cm-delay': '0ms' } as CSSProperties}
           >
             <span className="bg-accent h-1.5 w-1.5 rounded-full" aria-hidden />
-            Real European clinical trials · powered by CTIS
+            {t('landing.hero.badge')}
           </span>
 
           <h1
             className="animate-fade-up cm-delay font-display text-text mt-6 text-4xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-6xl"
             style={{ '--cm-delay': '60ms' } as CSSProperties}
           >
-            Find the right clinical trial,
-            <span className="text-primary"> in plain language.</span>
+            {t('landing.hero.titleLead')}
+            <span className="text-primary"> {t('landing.hero.titleHighlight')}</span>
           </h1>
 
           <p
             className="animate-fade-up cm-delay text-text-muted mx-auto mt-5 max-w-xl text-lg leading-relaxed text-pretty"
             style={{ '--cm-delay': '120ms' } as CSSProperties}
           >
-            Discover active European studies for serious and chronic conditions,
-            understand who can take part, and connect with people on the same
-            journey — all in one calm, private place.
+            {t('landing.hero.subtitle')}
           </p>
 
           <div
@@ -89,7 +91,7 @@ export function Landing() {
               href="#how-it-works"
               className="text-primary rounded-sm px-2 py-2 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
             >
-              See how it works →
+              {t('landing.seeHowItWorks')}
             </a>
           </div>
 
@@ -98,8 +100,7 @@ export function Landing() {
             style={{ '--cm-delay': '240ms' } as CSSProperties}
           >
             <ShieldIcon className="h-3.5 w-3.5 shrink-0" />
-            Informational only — never medical advice. No account or password;
-            your data stays on your device.
+            {t('landing.hero.safetyNote')}
           </p>
         </div>
       </header>
@@ -112,18 +113,18 @@ export function Landing() {
         <div className="grid gap-4 sm:grid-cols-3">
           <Pillar
             icon={<SearchIcon className="h-5 w-5" />}
-            title="Discover"
-            body="Search and filter real recruiting trials by disease, country, phase, age and more — with results in seconds."
+            title={t('landing.pillars.discover.title')}
+            body={t('landing.pillars.discover.body')}
           />
           <Pillar
             icon={<SparkIcon className="h-5 w-5" />}
-            title="Understand"
-            body="Eligibility criteria rewritten in plain language, so you know who a study is for before you reach out."
+            title={t('landing.pillars.understand.title')}
+            body={t('landing.pillars.understand.body')}
           />
           <Pillar
             icon={<UsersIcon className="h-5 w-5" />}
-            title="Belong"
-            body="Join disease-specific communities to ask questions and support others walking the same path."
+            title={t('landing.pillars.belong.title')}
+            body={t('landing.pillars.belong.body')}
           />
         </div>
 
@@ -135,10 +136,7 @@ export function Landing() {
       </section>
 
       <footer className="border-border text-text-muted border-t px-5 py-8 text-center text-xs">
-        <p>
-          ClinicalMatch · Informational only, not medical advice. Final
-          eligibility is always decided by the trial investigators.
-        </p>
+        <p>{t('landing.footer')}</p>
       </footer>
     </div>
   )

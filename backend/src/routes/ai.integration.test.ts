@@ -4,10 +4,12 @@ import { app } from '../app.js'
 import { db } from '../db/index.js'
 import { seed } from '../db/seed.js'
 
-// End-to-end through the REAL LLM abstraction layer (not mocked). In the test
-// env OPENAI_API_KEY is blank, so the layer throws LlmError immediately (no
-// network) and the route must degrade gracefully to a calm 502 — the same path
-// the client renders as an inline fallback while the rest of the app works.
+// End-to-end through the REAL LLM abstraction layer (not mocked). The
+// eligibility check runs on the `llm` (OpenAI) client; the test env forces
+// OPENAI_API_KEY blank (see vitest.config.ts) regardless of the developer's
+// real .env, so the layer throws LlmError immediately (no network) and the
+// route must degrade gracefully to a calm 502 — the same path the client
+// renders as an inline fallback while the rest of the app works.
 
 describe('POST /ai/eligibility-check (real llm layer, no API key)', () => {
   beforeAll(() => seed(db))

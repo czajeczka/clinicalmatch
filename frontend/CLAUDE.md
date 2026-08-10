@@ -50,15 +50,33 @@ The app now calls the real backend for all **non-AI** data:
 
 ### AI features — live vs. still mocked
 
-- **Live (seminar 6):** `selfCheck` (eligibility self-check → `POST
-/ai/eligibility-check`) and `enhancePost` (community post assistant → `POST
-/ai/enhance-post`) call the real backend via `apiClient`, routing through the
-  shared LLM abstraction layer with validated JSON and a calm 502 fallback.
+- **Live (seminar 6):**
+  - `findMatchingTrials` (**the primary AI feature — a recommendation engine**
+    → `POST /ai/find-matching-trials`, **reasoned by OpenAI**). The AI
+    Assistant's "Eligibility check" tab (`pages/Assistant.tsx` → `SelfCheck`)
+    takes only the patient profile (age, gender, diagnosed condition, optional
+    treatment) — **no trial selector** — and renders a ranked list of
+    `TrialMatchCard`s (title, match %, verdict badge, explanation, matched /
+    missing criteria, **View Trial** → `/trials/:id`). Empty result → a calm
+    "no strong matches" card.
+  - `selfCheck` (single-trial eligibility check → `POST /ai/eligibility-check`,
+    OpenAI) — kept in the API for deep-linked "check this trial" flows;
+    `ConfidenceMeter` renders its `probability` + `verdict`.
+  - `enhancePost` (community post assistant → `POST /ai/enhance-post`, OpenAI).
+  - `askTrial` (**grounded "Ask about this trial" Q&A** → `POST /ai/ask`, RAG on
+    OpenAI). Used by `pages/Assistant.tsx` → `AskTrial` (pick a trial + question)
+    and `pages/TrialDetail.tsx`. Sends `{ trial_id, question }`; the backend
+    grounds the answer in that trial's own text and returns
+    `TrialAnswer { answer, citedSection, note }`. The Ask button is disabled on
+    an empty question; errors fall back to the calm "couldn't answer" card.
+
+  All call the real backend via `apiClient`, route through the shared LLM
+  abstraction layer with validated JSON and a calm 502 fallback, and carry the
+  informational-only disclaimer. "Unlikely" stays neutral grey, never red.
 - **Still mocked — deferred (do NOT wire to the backend here):**
-  `summariseTrial`, `explainCriteria` → `TODO: LLM API (seminar 6)`; `askTrial`
-  (grounded Q&A) also → `TODO: RAG (later seminar)`. They keep the
-  informational-only framing, the retry-once-then-fallback behaviour, and the
-  `FAILTEST` escape hatch. Community posting works fully without the AI.
+  `summariseTrial`, `explainCriteria` → `TODO: LLM API (seminar 6)`. They keep
+  the informational-only framing, the retry-once-then-fallback behaviour, and
+  the `FAILTEST` escape hatch. Community posting works fully without the AI.
 
 ## Admin role
 

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { ShieldIcon } from './icons'
 import { cn } from '@/lib/cn'
 
@@ -6,6 +7,7 @@ import { cn } from '@/lib/cn'
  * — consistent with the app's informational-only framing.
  */
 export function SafetyNotice({ className }: { className?: string }) {
+  const { t } = useTranslation()
   return (
     <div
       role="note"
@@ -15,10 +17,7 @@ export function SafetyNotice({ className }: { className?: string }) {
       )}
     >
       <ShieldIcon className="text-primary mt-0.5 h-4 w-4 shrink-0" />
-      <span>
-        This community is intended for peer support only and does not replace
-        professional medical advice.
-      </span>
+      <span>{t('safetyNotice.peerSupport')}</span>
     </div>
   )
 }

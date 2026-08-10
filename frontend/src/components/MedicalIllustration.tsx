@@ -1,4 +1,5 @@
 import type { SVGProps } from 'react'
+import { useTranslation } from 'react-i18next'
 
 /**
  * Decorative hero illustration: an abstract "trial protocol" card with a
@@ -7,12 +8,13 @@ import type { SVGProps } from 'react'
  * labelled `img` so assistive tech gets a concise description.
  */
 export function MedicalIllustration(props: SVGProps<SVGSVGElement>) {
+  const { t } = useTranslation()
   return (
     <svg
       viewBox="0 0 320 260"
       fill="none"
       role="img"
-      aria-label="Illustration of a clinical trial record with a heartbeat line"
+      aria-label={t('dashboard.medicalIllustrationLabel')}
       {...props}
     >
       <defs>

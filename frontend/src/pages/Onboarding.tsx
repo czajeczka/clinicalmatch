@@ -1,10 +1,10 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/Button'
 import { Input } from '@/components/Field'
-import { Chip } from '@/components/Chip'
-import { LogoMark } from '@/components/icons'
-import { DISEASES, type Disease } from '@/lib/diseases'
+import { ConditionCombobox } from '@/components/ConditionCombobox'
+import { LogoMark, CloseIcon } from '@/components/icons'
 import { createUser } from '@/lib/identity'
 import { useApp } from '@/store/store'
 import { api } from '@/mock/mockApi'
@@ -14,13 +14,14 @@ import { api } from '@/mock/mockApi'
  * Two light steps: who you are, then what you care about.
  */
 export function Onboarding() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { setUser } = useApp()
   const [step, setStep] = useState(0)
   const [name, setName] = useState('')
   const [age, setAge] = useState('')
   const [city, setCity] = useState('')
-  const [interests, setInterests] = useState<Disease[]>([])
+  const [interests, setInterests] = useState<string[]>([])
 
   const ageNum = age.trim() === '' ? undefined : Number(age)
   // Backend accepts a positive integer only; mirror that so the fire-and-forget
@@ -30,7 +31,7 @@ export function Onboarding() {
     (Number.isInteger(ageNum) && ageNum > 0 && ageNum < 130)
   const nameValid = name.trim().length > 0
 
-  function finish(withInterests: Disease[]) {
+  function finish(withInterests: string[]) {
     const user = createUser({
       display_name: name,
       age: ageValid ? ageNum : undefined,
@@ -52,10 +53,18 @@ export function Onboarding() {
     navigate('/', { replace: true })
   }
 
-  function toggleInterest(d: Disease) {
+  function addInterest(condition: string) {
+    const value = condition.trim()
+    if (!value) return
     setInterests((prev) =>
-      prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]
+      prev.some((x) => x.toLowerCase() === value.toLowerCase())
+        ? prev
+        : [...prev, value]
     )
+  }
+
+  function removeInterest(condition: string) {
+    setInterests((prev) => prev.filter((x) => x !== condition))
   }
 
   return (
@@ -83,35 +92,34 @@ export function Onboarding() {
       {step === 0 && (
         <div className="flex flex-1 flex-col">
           <h1 className="font-display text-text text-2xl font-semibold">
-            Welcome
+            {t('onboarding.welcomeTitle')}
           </h1>
           <p className="text-text-muted mt-1 mb-6 text-sm">
-            A little about you. No account, no password — this stays on your
-            device.
+            {t('onboarding.welcomeSubtitle')}
           </p>
           <div className="flex flex-col gap-4">
             <Input
-              label="Display name"
+              label={t('onboarding.displayNameLabel')}
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Alex"
+              placeholder={t('onboarding.displayNamePlaceholder')}
             />
             <Input
-              label="Age"
+              label={t('onboarding.ageLabel')}
               type="number"
               inputMode="numeric"
               min={1}
               value={age}
               onChange={(e) => setAge(e.target.value)}
-              placeholder="Optional"
-              error={!ageValid ? 'Enter a whole number.' : undefined}
+              placeholder={t('common.optional')}
+              error={!ageValid ? t('onboarding.ageError') : undefined}
             />
             <Input
-              label="City"
+              label={t('onboarding.cityLabel')}
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              placeholder="Optional"
+              placeholder={t('common.optional')}
             />
           </div>
           <div className="mt-auto pt-8">
@@ -120,7 +128,7 @@ export function Onboarding() {
               disabled={!nameValid || !ageValid}
               onClick={() => setStep(1)}
             >
-              Continue
+              {t('onboarding.continue')}
             </Button>
           </div>
         </div>
@@ -132,31 +140,41 @@ export function Onboarding() {
             onClick={() => setStep(0)}
             className="text-text-muted hover:text-text mb-3 self-start rounded-sm text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
           >
-            ← Back
+            ← {t('common.back')}
           </button>
           <h1 className="font-display text-text text-2xl font-semibold">
-            What matters to you?
+            {t('onboarding.interestsTitle')}
           </h1>
           <p className="text-text-muted mt-1 mb-6 text-sm">
-            Pick any conditions you’d like to follow. We’ll tailor what you see.
+            {t('onboarding.interestsSubtitle')}
           </p>
-          <div className="flex flex-wrap gap-2">
-            {DISEASES.map((d) => (
-              <Chip
-                key={d}
-                selected={interests.includes(d)}
-                onClick={() => toggleInterest(d)}
-              >
-                {d}
-              </Chip>
-            ))}
-          </div>
+
+          <ConditionCombobox selected={interests} onSelect={addInterest} />
+
+          {interests.length > 0 && (
+            <ul className="mt-4 flex flex-wrap gap-2">
+              {interests.map((d) => (
+                <li key={d}>
+                  <button
+                    type="button"
+                    onClick={() => removeInterest(d)}
+                    aria-label={t('onboarding.removeInterest', { condition: d })}
+                    className="border-primary bg-primary inline-flex h-10 items-center gap-1.5 rounded-full border pr-2.5 pl-3.5 text-sm font-medium whitespace-nowrap text-white transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
+                  >
+                    {d}
+                    <CloseIcon className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
           <div className="mt-auto flex flex-col gap-2 pt-8">
             <Button fullWidth onClick={() => finish(interests)}>
-              Get started
+              {t('onboarding.getStarted')}
             </Button>
             <Button variant="ghost" fullWidth onClick={() => finish([])}>
-              Skip for now
+              {t('onboarding.skipForNow')}
             </Button>
           </div>
         </div>

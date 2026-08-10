@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { User } from '@/types'
 import { loadUser, saveUser as persistUser } from '@/lib/identity'
 import { useLocalState } from '@/hooks/useLocalState'
@@ -55,6 +56,7 @@ const AppContext = createContext<AppContextValue | null>(null)
 let toastSeq = 0
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation()
   const [user, setUserState] = useState<User | null>(() => loadUser())
 
   // Cached to localStorage so a reload / offline still shows what was saved.
@@ -136,7 +138,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       request
         .then(() =>
           toast(
-            wasSaved ? 'Removed from saved' : 'Saved to your profile',
+            wasSaved
+              ? t('toast.removedFromSaved')
+              : t('toast.savedToProfile'),
             'success'
           )
         )
@@ -145,10 +149,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setSaved((prev) =>
             wasSaved ? [...prev, trialId] : prev.filter((id) => id !== trialId)
           )
-          toast('Couldn’t update saved trials', 'error')
+          toast(t('toast.savedUpdateFailed'), 'error')
         })
     },
-    [savedTrialIds, setSaved, toast]
+    [savedTrialIds, setSaved, toast, t]
   )
 
   const isJoined = useCallback(
@@ -165,22 +169,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ? api.leaveGroup(groupId)
         : api.joinGroup(groupId)
       request
-        .then(() =>
+        .then(() => {
+          const name = groupName ?? t('toast.communityFallbackName')
           toast(
             wasJoined
-              ? `Left ${groupName ?? 'the community'}`
-              : `Joined ${groupName ?? 'the community'}`,
+              ? t('toast.leftCommunity', { name })
+              : t('toast.joinedCommunity', { name }),
             'success'
           )
-        )
+        })
         .catch(() => {
           setJoined((prev) =>
             wasJoined ? [...prev, groupId] : prev.filter((id) => id !== groupId)
           )
-          toast('Couldn’t update your communities', 'error')
+          toast(t('toast.communitiesUpdateFailed'), 'error')
         })
     },
-    [joinedGroupIds, setJoined, toast]
+    [joinedGroupIds, setJoined, toast, t]
   )
 
   const markJoined = useCallback(

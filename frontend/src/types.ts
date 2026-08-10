@@ -199,9 +199,43 @@ export type Verdict = 'likely' | 'possibly' | 'unlikely'
 export interface EligibilityResult {
   verdict: Verdict
   headline: string
+  // Confidence 0–100, always consistent with `verdict` (likely 80–100,
+  // possibly 40–79, unlikely 0–39) — the backend clamps it.
+  probability: number
   matches: string[]
   gaps: string[]
+  // A short, plain-language paragraph explaining the estimate.
+  explanation: string
+  // The informational-only disclaimer, shown on every AI surface.
   note: string
+}
+
+// ---- AI trial-matching recommendation engine ----
+
+export interface TrialMatch {
+  trialId: string
+  title: string
+  // Confidence 0–100, consistent with `verdict` (backend clamps to the band).
+  probability: number
+  verdict: Verdict
+  headline: string
+  matches: string[]
+  gaps: string[]
+  explanation: string
+}
+
+export interface MatchingTrialsResult {
+  matches: TrialMatch[]
+  // Plain-language feedback shown to the patient — including WHY there are no
+  // strong matches when `matches` is empty.
+  summary: string
+}
+
+export interface FindMatchingTrialsInput {
+  age: number
+  gender: Gender
+  diagnosedCondition: string
+  currentTreatment?: string
 }
 
 export interface TrialSummary {

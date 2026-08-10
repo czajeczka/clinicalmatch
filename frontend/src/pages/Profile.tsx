@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { Header } from '@/layout/Header'
 import { Card, SectionTitle } from '@/components/Card'
 import { TrialCard } from '@/components/TrialCard'
@@ -9,6 +10,7 @@ import { Input } from '@/components/Field'
 import { BottomSheet } from '@/components/BottomSheet'
 import { SegmentedControl } from '@/components/SegmentedControl'
 import { EmptyState } from '@/components/EmptyState'
+import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { HeartIcon, UsersIcon } from '@/components/icons'
 import { useAsync } from '@/hooks/useAsync'
 import { useTheme, type Theme } from '@/hooks/useTheme'
@@ -21,6 +23,7 @@ const inlineBtn =
 
 export function Profile() {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { user, setUser, savedTrialIds, joinedGroupIds, toggleJoin, toast } =
     useApp()
   const [theme, setTheme] = useTheme()
@@ -51,7 +54,7 @@ export function Profile() {
 
   return (
     <div>
-      <Header title="Profile" />
+      <Header title={t('profile.title')} />
       <div className="space-y-6 px-4 py-4">
         {/* Identity + stats */}
         <Card className="flex items-center gap-4">
@@ -65,7 +68,7 @@ export function Profile() {
             <p className="text-text-muted truncate text-sm">
               {[user?.city, user?.age ? `${user.age}` : null]
                 .filter(Boolean)
-                .join(' · ') || 'Tap Edit to add your details'}
+                .join(' · ') || t('profile.addDetailsHint')}
             </p>
           </div>
           <Button
@@ -74,24 +77,24 @@ export function Profile() {
             onClick={() => setEditOpen(true)}
             aria-haspopup="dialog"
           >
-            Edit
+            {t('common.edit')}
           </Button>
         </Card>
 
         <Card className="flex justify-around">
-          <Stat label="Saved" value={savedTrialIds.length} />
-          <Stat label="Groups" value={joinedGroupIds.length} />
+          <Stat label={t('profile.statSaved')} value={savedTrialIds.length} />
+          <Stat label={t('profile.statGroups')} value={joinedGroupIds.length} />
         </Card>
 
         {/* Saved trials */}
         <section>
-          <SectionTitle>Saved trials</SectionTitle>
+          <SectionTitle>{t('profile.savedTrials')}</SectionTitle>
           {saved.length === 0 ? (
             <EmptyState
               icon={<HeartIcon className="h-8 w-8" />}
-              title="No saved trials yet"
-              body="Save a trial to keep it here — available offline."
-              actionLabel="Browse trials"
+              title={t('profile.noSavedTitle')}
+              body={t('profile.noSavedBody')}
+              actionLabel={t('profile.browseTrials')}
               onAction={() => navigate('/trials')}
             />
           ) : (
@@ -109,12 +112,12 @@ export function Profile() {
 
         {/* Joined communities */}
         <section>
-          <SectionTitle>Your communities</SectionTitle>
+          <SectionTitle>{t('profile.yourCommunities')}</SectionTitle>
           {joined.length === 0 ? (
             <EmptyState
               icon={<UsersIcon className="h-8 w-8" />}
-              title="You haven’t joined any communities"
-              actionLabel="Explore communities"
+              title={t('profile.noCommunitiesTitle')}
+              actionLabel={t('profile.exploreCommunities')}
               onAction={() => navigate('/support')}
             />
           ) : (
@@ -134,7 +137,7 @@ export function Profile() {
                       toggleJoin(g.id, g.name)
                     }}
                   >
-                    Leave
+                    {t('profile.leave')}
                   </button>
                 </Card>
               ))}
@@ -144,10 +147,12 @@ export function Profile() {
 
         {/* Settings */}
         <section>
-          <SectionTitle>Settings</SectionTitle>
+          <SectionTitle>{t('settings.title')}</SectionTitle>
           <Card className="space-y-5">
             <div>
-              <p className="text-text mb-2 text-sm font-medium">Interests</p>
+              <p className="text-text mb-2 text-sm font-medium">
+                {t('profile.interests')}
+              </p>
               <div className="flex flex-wrap gap-2">
                 {DISEASES.map((d) => (
                   <Chip
@@ -161,28 +166,36 @@ export function Profile() {
               </div>
             </div>
             <div>
-              <p className="text-text mb-2 text-sm font-medium">Appearance</p>
+              <p className="text-text mb-2 text-sm font-medium">
+                {t('profile.appearance')}
+              </p>
               <SegmentedControl<Theme>
-                ariaLabel="Theme"
+                ariaLabel={t('profile.theme')}
                 value={theme}
                 onChange={setTheme}
                 segments={[
-                  { value: 'system', label: 'System' },
-                  { value: 'light', label: 'Light' },
-                  { value: 'dark', label: 'Dark' },
+                  { value: 'system', label: t('profile.themeSystem') },
+                  { value: 'light', label: t('profile.themeLight') },
+                  { value: 'dark', label: t('profile.themeDark') },
                 ]}
               />
             </div>
+            <div>
+              <p className="text-text mb-2 text-sm font-medium">
+                {t('language.label')}
+              </p>
+              <LanguageSwitcher hideLabel />
+              <p className="text-text-muted mt-2 text-xs">
+                {t('settings.languageHelp')}
+              </p>
+            </div>
             <div className="text-text-muted text-xs">
-              Signed in on this device only. Clearing browser data starts a new
-              identity (no account recovery in this version).
+              {t('profile.deviceNotice')}
               <button
                 className={`text-primary ml-1 underline ${inlineBtn}`}
-                onClick={() =>
-                  toast('This is a demo setting — no email is sent.', 'info')
-                }
+                onClick={() => toast(t('profile.demoSettingToast'), 'info')}
               >
-                Notification settings
+                {t('profile.notificationSettings')}
               </button>
             </div>
           </Card>
@@ -203,7 +216,7 @@ export function Profile() {
                 city: patch.city ?? null,
               })
               .catch(() => {})
-            toast('Profile updated', 'success')
+            toast(t('profile.profileUpdated'), 'success')
             setEditOpen(false)
           }}
         />
@@ -223,6 +236,7 @@ function EditProfileSheet({
   user: { display_name: string; age?: number; city?: string }
   onSave: (patch: { display_name: string; age?: number; city?: string }) => void
 }) {
+  const { t } = useTranslation()
   const [name, setName] = useState(user.display_name)
   const [age, setAge] = useState(user.age ? String(user.age) : '')
   const [city, setCity] = useState(user.city ?? '')

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
 import { ArrowRightIcon } from './icons'
 
@@ -30,6 +31,7 @@ export function FeatureCard({
   onClick,
   tone = 'primary',
 }: FeatureCardProps) {
+  const { t } = useTranslation()
   return (
     <button
       type="button"
@@ -59,7 +61,7 @@ export function FeatureCard({
       </span>
       <span className="text-primary inline-flex items-center gap-1 text-sm font-medium">
         <span className="opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
-          Open
+          {t('featureCard.open')}
         </span>
         <ArrowRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
       </span>

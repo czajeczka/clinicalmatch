@@ -159,9 +159,39 @@ export type Verdict = 'likely' | 'possibly' | 'unlikely'
 export interface EligibilityResult {
   verdict: Verdict
   headline: string
+  // Confidence 0–100, kept consistent with `verdict` by the route (likely
+  // 80–100, possibly 40–79, unlikely 0–39).
+  probability: number
   matches: string[]
   gaps: string[]
+  // A short, plain-language paragraph explaining the estimate.
+  explanation: string
+  // The informational-only disclaimer, shown on every AI surface.
   note: string
+}
+
+/** One trial's match evaluation in the AI recommendation engine. Mirrors the
+ *  frontend `TrialMatch`. `probability` is clamped to the verdict band by the
+ *  route; `matches`/`gaps` are criteria the patient appears to meet / still
+ *  needs to confirm. */
+export interface TrialMatch {
+  trialId: string
+  title: string
+  probability: number
+  verdict: Verdict
+  headline: string
+  matches: string[]
+  gaps: string[]
+  explanation: string
+}
+
+/** Response of POST /ai/find-matching-trials: the best-matching trials for a
+ *  patient profile (highest probability first), plus a plain-language `summary`
+ *  that always gives the patient useful feedback — including WHY there are no
+ *  strong matches when `matches` is empty. */
+export interface MatchingTrialsResult {
+  matches: TrialMatch[]
+  summary: string
 }
 
 /** AI-assisted community post enhancement. Mirrors the frontend
@@ -171,4 +201,24 @@ export interface PostEnhancement {
   improvedContent: string
   tags: string[]
   summary: string
+}
+
+/** A grounded answer from the RAG "Ask about this trial" feature. Mirrors the
+ *  frontend `TrialAnswer`. `citedSection` names the part of the trial's text the
+ *  answer drew on; `note` is the informational-only disclaimer (always set). */
+export interface TrialAnswer {
+  answer: string
+  citedSection: string
+  note: string
+}
+
+/** One embedded piece of a trial's protocol text (description or a single
+ *  inclusion/exclusion criterion). Feeds the in-memory RAG vector store; the
+ *  embedding is stored as JSON in SQLite. */
+export interface ProtocolChunk {
+  id: string
+  trial_id: string
+  section: string
+  text: string
+  embedding: number[]
 }

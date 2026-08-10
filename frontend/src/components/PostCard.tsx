@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { Discussion } from '@/types'
 import { Card } from './Card'
 import { Tag } from './Badge'
@@ -32,8 +33,9 @@ export function PostCard({
   pinned,
   trending,
 }: PostCardProps) {
+  const { t } = useTranslation()
   const anon = isAnonymous(discussion.id)
-  const author = anon ? 'Anonymous member' : discussion.author_name
+  const author = anon ? t('postCard.anonymousMember') : discussion.author_name
   const title =
     discussion.title || discussion.content.split('\n')[0].slice(0, 80)
 
@@ -47,12 +49,12 @@ export function PostCard({
         <div className="flex items-center gap-2">
           {pinned && (
             <span className="text-primary bg-primary/10 inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px] font-medium">
-              <PinIcon className="h-3 w-3" /> Pinned
+              <PinIcon className="h-3 w-3" /> {t('postCard.pinned')}
             </span>
           )}
           {trending && (
             <span className="text-accent bg-accent/12 inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px] font-medium">
-              <TrendingIcon className="h-3 w-3" /> Trending
+              <TrendingIcon className="h-3 w-3" /> {t('board.trending')}
             </span>
           )}
         </div>

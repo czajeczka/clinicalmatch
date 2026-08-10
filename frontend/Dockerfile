@@ -18,6 +18,10 @@ RUN npm ci
 ARG VITE_API_URL
 ENV VITE_API_URL=$VITE_API_URL
 
+# Release version (Git SHA), baked in for logs / future Sentry. Optional.
+ARG VITE_APP_VERSION=dev
+ENV VITE_APP_VERSION=$VITE_APP_VERSION
+
 COPY . .
 RUN npm run build
 
