@@ -4,7 +4,7 @@
   "description": "",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc -p tsconfig.build.json && node -e \"require('fs').cpSync('src/db/schema.sql','dist/db/schema.sql')\"",
+        "build": "tsc -p tsconfig.build.json && node -e \"require('fs').cpSync('src/db/schema.sql','dist/db/schema.sql'); require('fs').cpSync('src/research/nanotechnology_dataset.json','dist/research/nanotechnology_dataset.json')\"",
     "start": "node dist/index.js",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -15,7 +15,8 @@
     "migrate": "tsx src/db/migrate.ts",
     "seed": "tsx src/db/seed.ts",
     "sync": "tsx src/sync/run.ts full",
-    "sync:incremental": "tsx src/sync/run.ts incremental"
+    "sync:incremental": "tsx src/sync/run.ts incremental",
+        "research:seed": "tsx src/research/seedResearchTrials.ts"
   },
   "keywords": [],
   "author": "",

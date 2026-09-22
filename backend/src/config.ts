@@ -37,6 +37,16 @@ const schema = z.object({
     emptyToUndefined,
     z.coerce.number().int().positive().default(20000)
   ),
+    // ClinicalTrials.gov public API v2 — second live trial-data source, synced
+  // independently of CTIS (see sync/ctgovImporter.ts). Never called from the UI.
+  CTGOV_API_URL: z.preprocess(
+    emptyToUndefined,
+    z.string().default('https://clinicaltrials.gov/api/v2')
+  ),
+  CTGOV_TIMEOUT_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().positive().default(20000)
+  ),
   // Importer settings (all env-configurable).
   IMPORT_LIMIT: z.preprocess(
     emptyToUndefined,

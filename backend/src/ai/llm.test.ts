@@ -94,3 +94,86 @@ describe('createLlmClient.completeJSON', () => {
     expect(fetchImpl).not.toHaveBeenCalled()
   })
 })
+
+/** Build a Response the OpenAI SDK will parse as an embeddings response. */
+function embeddingsResponse(vectors: number[][]): Response {
+  return new Response(
+    JSON.stringify({
+      object: 'list',
+      model: 'text-embedding-3-small',
+      data: vectors.map((embedding, index) => ({
+        object: 'embedding',
+        index,
+        embedding,
+      })),
+      usage: { prompt_tokens: 1, total_tokens: 1 },
+    }),
+    { status: 200, headers: { 'content-type': 'application/json' } }
+  )
+}
+
+describe('createLlmClient.embed', () => {
+  it('returns one vector per input, in order', async () => {
+    const fetchImpl = vi.fn(async () =>
+      embeddingsResponse([
+        [0.1, 0.2],
+        [0.3, 0.4],
+      ])
+    )
+    const client = createLlmClient({
+      apiKey: 'test-key',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    })
+
+    const out = await client.embed(['a', 'b'])
+
+    expect(out).toEqual([
+      [0.1, 0.2],
+      [0.3, 0.4],
+    ])
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns an empty array for empty input without calling the API', async () => {
+    const fetchImpl = vi.fn()
+    const client = createLlmClient({
+      apiKey: 'test-key',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    })
+
+    expect(await client.embed([])).toEqual([])
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('batches more than 96 inputs into multiple requests, preserving order', async () => {
+    let calls = 0
+    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
+      calls++
+      const body = JSON.parse(String(init.body)) as { input: string[] }
+      return embeddingsResponse(body.input.map((_, i) => [calls, i]))
+    })
+    const client = createLlmClient({
+      apiKey: 'test-key',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    })
+    const texts = Array.from({ length: 130 }, (_, i) => `text-${i}`)
+
+    const out = await client.embed(texts)
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2) // 96 + 34
+    expect(out).toHaveLength(130)
+    expect(out[0]).toEqual([1, 0])
+    expect(out[96]).toEqual([2, 0]) // first item of the second batch
+  })
+
+  it('throws LlmError immediately when the API key is empty (no network call)', async () => {
+    const fetchImpl = vi.fn(async () => embeddingsResponse([[0.1]]))
+    const client = createLlmClient({
+      apiKey: '',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    })
+
+    await expect(client.embed(['x'])).rejects.toBeInstanceOf(LlmError)
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+})

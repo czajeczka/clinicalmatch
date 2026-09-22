@@ -72,8 +72,10 @@ export function applySchema(database: DB): void {
   database.exec(
     'CREATE INDEX IF NOT EXISTS idx_trials_sponsor ON trials (sponsor_id)'
   )
-  // Seed the single scheduler-state row.
+   // Seed the single scheduler-state row (CTIS importer).
   database.prepare('INSERT OR IGNORE INTO sync_state (id) VALUES (1)').run()
+  // Seed the ClinicalTrials.gov importer's own scheduler-state row.
+  database.prepare('INSERT OR IGNORE INTO ctgov_sync_state (id) VALUES (1)').run()
 }
 
 /** Open a database at `path` with sane pragmas (WAL, foreign keys). */

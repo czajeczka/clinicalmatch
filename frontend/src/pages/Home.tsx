@@ -151,7 +151,7 @@ export function Home() {
                   className="bg-accent h-1.5 w-1.5 rounded-full"
                   aria-hidden
                 />
-                Real European trials · powered by CTIS
+                Real European trials · powered by CTIS & ClinicalTrials.gov
               </span>
               <h1 className="font-display text-text mt-4 text-2xl leading-tight font-semibold tracking-tight text-balance sm:text-[2rem]">
                 Welcome back, {name}

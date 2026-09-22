@@ -50,7 +50,10 @@ export interface LlmClient {
   completeJSON<T>(opts: CompleteJSONOptions<T>): Promise<T>
   /** Plain text completion. */
   complete(opts: CompleteOptions): Promise<string>
-  // embed(texts: string[]): Promise<number[][]>  // added by the RAG feature.
+  /** Embedding vectors for `texts`, one per input, in the same order. Batches
+   *  internally (OpenAI's embeddings endpoint accepts multiple inputs per
+   *  call) so callers never need to chunk themselves. */
+  embed(texts: string[]): Promise<number[][]>
 }
 
 export interface CreateLlmDeps {
@@ -196,6 +199,27 @@ export function createLlmClient(deps?: CreateLlmDeps): LlmClient {
         if (!content) throw new SyntaxError('Empty completion content')
         return content
       })
+    },
+
+    async embed(texts: string[]): Promise<number[][]> {
+      requireKey()
+      if (texts.length === 0) return []
+      const BATCH_SIZE = 96 // comfortably under OpenAI's per-request input cap
+      const out: number[][] = new Array(texts.length)
+      for (let start = 0; start < texts.length; start += BATCH_SIZE) {
+        const batch = texts.slice(start, start + BATCH_SIZE)
+        await withSingleRetry(async () => {
+          const res = await getClient().embeddings.create({
+            model: config.OPENAI_EMBEDDING_MODEL,
+            input: batch,
+            encoding_format: 'float',
+          })
+          for (const item of res.data) {
+            out[start + item.index] = item.embedding
+          }
+        })
+      }
+      return out
     },
   }
 }

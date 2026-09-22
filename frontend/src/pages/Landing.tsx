@@ -54,7 +54,7 @@ export function Landing() {
             style={{ '--cm-delay': '0ms' } as CSSProperties}
           >
             <span className="bg-accent h-1.5 w-1.5 rounded-full" aria-hidden />
-            Real European clinical trials · powered by CTIS
+            Real European clinical trials · powered by CTIS & ClinicalTrials.gov
           </span>
 
           <h1

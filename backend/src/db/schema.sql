@@ -54,7 +54,18 @@ CREATE TABLE IF NOT EXISTS sync_state (
   last_run_at    TEXT,
   next_run_at    TEXT
 );
-
+-- Scheduler state for the ClinicalTrials.gov importer — a separate singleton
+-- from `sync_state` (which belongs to the original CTIS importer) so the two
+-- live sources sync on independent schedules and one's pause/run status never
+-- affects the other.
+CREATE TABLE IF NOT EXISTS ctgov_sync_state (
+  id             INTEGER PRIMARY KEY CHECK (id = 1),
+  paused         INTEGER NOT NULL DEFAULT 0,
+  running        INTEGER NOT NULL DEFAULT 0,
+  interval_hours INTEGER NOT NULL DEFAULT 24,
+  last_run_at    TEXT,
+  next_run_at    TEXT
+);
 CREATE TABLE IF NOT EXISTS support_groups (
   id           TEXT PRIMARY KEY,
   name         TEXT NOT NULL,
@@ -155,6 +166,64 @@ CREATE TABLE IF NOT EXISTS trial_sync_meta (
 
 -- TODO: RAG (later seminar) — a protocol_chunks/embeddings table lives here
 -- when the RAG seminar arrives. Intentionally not created now.
+
+-- Master's-thesis experiment: frozen nanotechnology-classification dataset,
+-- entirely separate from the CTIS-synced `trials` table above so the normal
+-- app sync never touches the experimental ground truth. Seeded once from
+-- research/nanotechnology_dataset.json via `npm run research:seed`.
+CREATE TABLE IF NOT EXISTS research_trials (
+  nct_id                      TEXT PRIMARY KEY,
+  title                       TEXT NOT NULL,
+  brief_summary               TEXT NOT NULL,
+  conditions                  TEXT NOT NULL,
+  interventions               TEXT NOT NULL,
+  ground_truth                TEXT NOT NULL, -- 'TRUE' | 'FALSE'
+  ground_truth_justification  TEXT NOT NULL
+);
+
+-- Persisted output of Method 1 (keyword search) against research_trials.
+-- One row per trial; a re-run overwrites (classifier + dictionary are both
+-- frozen and deterministic, so there is nothing to accumulate across runs).
+CREATE TABLE IF NOT EXISTS research_keyword_results (
+  nct_id         TEXT PRIMARY KEY,
+  keyword_result TEXT NOT NULL,    -- 'TRUE' | 'FALSE'
+  matched_terms  TEXT NOT NULL,    -- json: string[]
+  run_at         TEXT NOT NULL
+);
+
+-- Cached embedding vectors for Method 2 (embeddings), keyed by trial so a
+-- re-run of the classifier never re-pays the OpenAI embeddings cost for a
+-- trial whose input text hasn't changed.
+CREATE TABLE IF NOT EXISTS research_trial_embeddings (
+  nct_id      TEXT PRIMARY KEY,
+  model       TEXT NOT NULL,       -- e.g. 'text-embedding-3-small'
+  embedding   TEXT NOT NULL,       -- json: number[]
+  created_at  TEXT NOT NULL
+);
+
+-- Persisted output of Method 2 (nearest-centroid, deterministic 5-fold CV)
+-- against research_trials. `fold` records which cross-validation fold the
+-- trial was held out in (so its prediction came from centroids built on the
+-- other folds only) — kept for transparency/audit, not used at query time.
+CREATE TABLE IF NOT EXISTS research_embedding_results (
+  nct_id            TEXT PRIMARY KEY,
+  embedding_result  TEXT NOT NULL,   -- 'TRUE' | 'FALSE'
+  fold              INTEGER NOT NULL,
+  similarity_true   REAL NOT NULL,   -- cosine similarity to the TRUE centroid
+  similarity_false  REAL NOT NULL,   -- cosine similarity to the FALSE centroid
+  run_at            TEXT NOT NULL
+);
+-- Persisted output of Method 3 (zero-shot LLM classification, gpt-4o-mini)
+-- against research_trials. One row per trial; a re-run overwrites the
+-- previous run's rows (no cross-validation here — each trial is classified
+-- independently by the model, so there is nothing to accumulate).
+CREATE TABLE IF NOT EXISTS research_llm_results (
+  nct_id         TEXT PRIMARY KEY,
+  llm_result     TEXT NOT NULL,    -- 'TRUE' | 'FALSE'
+  justification  TEXT NOT NULL,
+  model          TEXT NOT NULL,    -- e.g. 'gpt-4o-mini'
+  run_at         TEXT NOT NULL
+);
 
 CREATE INDEX IF NOT EXISTS idx_trials_disease ON trials (disease);
 CREATE INDEX IF NOT EXISTS idx_trials_status ON trials (status);

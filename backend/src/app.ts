@@ -16,6 +16,7 @@ import { repliesRouter } from './routes/replies.js'
 import { notificationsRouter } from './routes/notifications.js'
 import { syncRouter } from './routes/sync.js'
 import { aiRouter } from './routes/ai.js'
+import { researchRouter } from './routes/research.js'
 
 /**
  * Builds the Express application (no `listen` — so tests can import it).
@@ -56,6 +57,7 @@ export function createApp() {
   app.use('/admin/sync', syncRouter)
   // AI smart features (seminar 6) — go through the shared LLM abstraction layer.
   app.use('/ai', aiRouter)
+  app.use('/research', researchRouter)
 
   // 404 for anything unmatched.
   app.use((_req: Request, res: Response) => {
